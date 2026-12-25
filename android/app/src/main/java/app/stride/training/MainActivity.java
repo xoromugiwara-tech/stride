@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
    if(!time.matches("([01][0-9]|2[0-3]):[0-5][0-9]")||!days.matches("[0-6](,[0-6]){0,6}"))return;
    runOnUiThread(()->{
     getSharedPreferences("schedule",0).edit().putString("time",time).putString("days",days).apply();
-    if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0)
+    if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
      requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},3);
     Reminder.next(MainActivity.this);
    });
