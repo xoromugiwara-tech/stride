@@ -33,10 +33,11 @@ jobs:
         timeout-minutes: 12
         run: |
           sudo chown "$USER" /dev/kvm
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "system-images;android-35;google_apis;x86_64"
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n stride -k "system-images;android-35;google_apis;x86_64"
-          "$ANDROID_HOME/emulator/emulator" -avd stride -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 240 adb wait-for-device
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -d pixel_6 -n stride -k "system-images;android-35;google_apis;x86_64"
+          "$ANDROID_HOME/emulator/emulator" -avd stride -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 240 adb wait-for-device || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
           for i in {1..120}; do
             if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
             sleep 2
@@ -44,7 +45,7 @@ jobs:
           adb shell input keyevent 82
           adb install android/app/build/outputs/apk/debug/app-debug.apk
           adb shell am start -W -n app.stride.training/.MainActivity
-          sleep 8
+          sleep 12
           adb exec-out screencap -p > android-first-run.png
           adb shell uiautomator dump /sdcard/stride.xml
           adb pull /sdcard/stride.xml .
