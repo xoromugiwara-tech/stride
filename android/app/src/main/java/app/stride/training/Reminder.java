@@ -28,7 +28,7 @@ public class Reminder extends BroadcastReceiver {
    NotificationManager nm=c.getSystemService(NotificationManager.class);
    nm.createNotificationChannel(new NotificationChannel("training","Training days",NotificationManager.IMPORTANCE_DEFAULT));
    PendingIntent launch=PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
-   if(android.os.Build.VERSION.SDK_INT<33||c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==0)
+   if(android.os.Build.VERSION.SDK_INT<33||c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==android.content.pm.PackageManager.PERMISSION_GRANTED)
     nm.notify(21,new Notification.Builder(c,"training").setSmallIcon(R.drawable.mark).setContentTitle("Stride").setContentText("Your training session is ready.").setContentIntent(launch).setAutoCancel(true).build());
   }
   next(c);
