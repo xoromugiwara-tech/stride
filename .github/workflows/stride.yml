@@ -1,0 +1,66 @@
+name: Stride build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    if: github.event.before == '23c00073e1be8226b51bc9d1ee256b3d2ba59ee5'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import verified project files once
+        run: |
+          echo '2e3ad3affab41f820b1a0442959171a0f23190cdb69320467278d7460e6966aa  Stride-Spatial-Source.zip' | sha256sum -c -
+          unzip -q Stride-Spatial-Source.zip -d /tmp/stride
+          mv /tmp/stride/README.md /tmp/stride/STRIDE.md
+          cp -r /tmp/stride/{android,dist,supabase,*.cjs,package.json,STRIDE.md,.gitignore} .
+          git add android dist supabase *.cjs package.json STRIDE.md .gitignore
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Import Stride project, Android app and test suite'
+          git push origin HEAD:main
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare source
+        run: if [ ! -f package.json ]; then unzip -nq Stride-Spatial-Source.zip; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test && npm run pack && node test.cjs Stride-Spatial.html
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: gradle -p android :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Stride-Android
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - run: gradle -p android :app:lintDebug
+  responsive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: if [ ! -f package.json ]; then unzip -nq Stride-Spatial-Source.zip; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node browser-check.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Stride-screens
+          path: check-*.png
