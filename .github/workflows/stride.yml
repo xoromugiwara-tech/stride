@@ -33,11 +33,25 @@ jobs:
         timeout-minutes: 12
         run: |
           sudo chown "$USER" /dev/kvm
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          export ANDROID_USER_HOME="$HOME/.android"
+          mkdir -p "$ANDROID_AVD_HOME"
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -d pixel_6 -n stride -k "system-images;android-35;google_apis;x86_64"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -p "$ANDROID_AVD_HOME/stride.avd" -d pixel_6 -n stride -k "system-images;android-35;google_apis;x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" list avd
+          if [ ! -f "$ANDROID_AVD_HOME/stride.ini" ]; then
+            ini=$(find "$HOME" -name stride.ini -print -quit)
+            if [ -n "$ini" ]; then cp "$ini" "$ANDROID_AVD_HOME/stride.ini"; else
+              printf 'avd.ini.encoding=UTF-8\npath=%s/stride.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/stride.ini"
+            fi
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds
           "$ANDROID_HOME/emulator/emulator" -avd stride -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 240 adb wait-for-device || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          pid=$!
+          sleep 6
+          kill -0 "$pid" || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          timeout 120 adb wait-for-device || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
           for i in {1..120}; do
             if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
             sleep 2
