@@ -63,22 +63,30 @@ jobs:
           adb shell input keyevent 82
           adb install android/app/build/outputs/apk/debug/app-debug.apk
           adb shell am start -W -n app.stride.training/.MainActivity
-          sleep 12
-          adb exec-out screencap -p > android-first-run.png
+          wait_screen() {
+            local f="$1" pattern="$2"
+            for attempt in {1..10}; do
+              sleep 5
+              adb exec-out screencap -p > "$f.png"
+              tesseract "$f.png" stdout --psm 11 > "$f.png.txt"
+              if grep -Eiq "$pattern" "$f.png.txt"; then
+                cat "$f.png.txt"
+                return 0
+              fi
+            done
+            cat "$f.png.txt"
+            return 1
+          }
+          onboarding='Make Stride yours|Training focus|Display name|Training days|Equipment'
+          wait_screen android-first-run "$onboarding"
           adb shell input tap 918 230
-          sleep 4
-          adb exec-out screencap -p > android-dashboard.png
+          wait_screen android-dashboard 'Coach|Workout overview|Start workout|Start recovery|Session time|Muscle map|Weekly goal'
           adb shell am force-stop app.stride.training
           adb shell svc wifi disable
           adb shell svc data disable
           adb shell am start -W -n app.stride.training/.MainActivity
-          sleep 6
-          adb exec-out screencap -p > android-offline.png
+          wait_screen android-offline "$onboarding"
           adb emu kill
-          for f in android-*.png; do tesseract "$f" stdout --psm 11 | tee "$f.txt"; done
-          grep -Eiq 'Make Stride yours|Training focus|Display name' android-first-run.png.txt
-          grep -Eiq 'Coach|Workout overview|Start workout|Start recovery|Session time|Muscle map|Weekly goal' android-dashboard.png.txt
-          grep -Eiq 'Make Stride yours|Training focus|Display name' android-offline.png.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
