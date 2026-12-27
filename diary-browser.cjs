@@ -41,6 +41,33 @@ const test=()=>{
  if(spinAngle!==Math.PI)throw Error('Back view')
  fire('orbit:reset')
  if(bodyFrame!=='full'||spinAngle!==0||pixels()!==full)throw Error('Reset')
+ // A white map on a white card still has clickable regions. Test contrast mode and actual hit positions.
+ const originalNight=db.night,originalMotion=gym().motion
+ gym().motion=false
+ for(const dark of [false,true]){
+  db.night=dark;applyLook()
+  for(const zoom of [false,true]){
+   if(zoom)app.querySelector('[data-do="expandMap"]').click()
+   const root=zoom?modal:app
+   const select=k=>root.querySelector('button[data-do="'+k+'"]').click()
+   for(const [side,x,y,target] of [['Front',280,282,'Chest'],['Back',896,333,'Back'],['Both',157,397,'Arms'],['Both',872,602,'Glutes']]){
+    select('aspect:'+side)
+    const stage=root.querySelector('.scope'),plate=stage.querySelector('.plate'),svg=plate.querySelector('svg')
+    if(getComputedStyle(stage).mixBlendMode!=='normal'||!getComputedStyle(plate).backgroundImage.includes('url('))throw Error('Map visibility '+side)
+    stage.scrollIntoView({block:'center',behavior:'instant'})
+    const pt=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM())
+    const hit=document.elementFromPoint(pt.x,pt.y)
+    if(hit?.closest('.region')?.dataset.do!=='zone:'+target)throw Error('Map hit '+side+' '+target+' '+hit?.tagName+' '+hit?.closest('.region')?.dataset.do)
+    hit.dispatchEvent(new MouseEvent('click',{bubbles:true}))
+    if(selectedZone!==target||!root.querySelector('.picked[data-do="zone:'+target+'"]'))throw Error('Muscle selection '+target)
+    select('zone:'+target)
+   }
+   select('aspect:3D')
+   if(zoom)select('close')
+  }
+ }
+ db.night=originalNight;gym().motion=originalMotion;applyLook();scrollTo(0,0)
+ result.push('front-back-both','muscle-taps','zoom-taps')
  result.push('hero','atmosphere','muscle-map','close-ups')
  document.querySelector('.sessionStats').open=true;fits('expanded stats')
  }

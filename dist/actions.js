@@ -5,9 +5,16 @@ function gymAction(a,k,j){
  case 'begin':return pulse.status(today)==='Rest suggested'?pulse.handle('rest'):launch(planFor(today))
  case 'map':muscleView=k;selectedZone='';return updatePlate()
  case 'orbit':return orbitModel(k)
- case 'aspect':aspect=k;return updatePlate()
+ case 'aspect':
+  aspect=k
+  if(selectedZone&&(k==='Front'&&!frontPlate[selectedZone]||k==='Back'&&!backPlate[selectedZone]))selectedZone=''
+  return updatePlate()
  case 'expandMap':return zoomPlate()
- case 'zone':subMuscle='';selectedZone=selectedZone===k?'':k;return updatePlate()
+ case 'zone':
+  subMuscle='';selectedZone=selectedZone===k?'':k
+  if(selectedZone&&aspect==='Front'&&!frontPlate[k]&&backPlate[k])aspect='Back'
+  else if(selectedZone&&aspect==='Back'&&!backPlate[k]&&frontPlate[k])aspect='Front'
+  return updatePlate()
  case 'maphelp':return openBox('Reading the map','<p>Session highlights the workout you are viewing. Select a region or a muscle name to isolate it. Select it again to clear. Volume counts working sets over seven days by primary muscle. Gaps highlights areas with no working sets in that period.</p><p>Load is a training log estimate. Each set adds a fraction based on effort, falling by half every two days. Orange indicates high recent load, peach moderate, mint light and grey no history.</p><small>This is not a measurement of physical recovery. Choose any region to see related exercises.</small>')
  case 'zonebrowse':return findMoves('browse',k)
  case 'library':return findMoves()

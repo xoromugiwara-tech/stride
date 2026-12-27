@@ -23,6 +23,26 @@ async function run(){
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),tab+' overflows at '+width)
  await page.screenshot({path:'check-'+width+'-'+tab+'.png'})
  if(tab==='Today'){
+ // Measure rendered pixels. A transparent or white-on-white silhouette can pass a DOM-only test.
+ for(const night of [false,true]){
+  await page.evaluate(n=>{db.night=n;applyLook()},night)
+  for(const view of ['Front','Back','Both']){
+   await click('aspect:'+view)
+   const png=await page.locator('main .anatomy .scope').screenshot()
+   const visible=await page.evaluate(async encoded=>{
+    const img=new Image();img.src='data:image/png;base64,'+encoded;await img.decode()
+    const c=document.createElement('canvas');c.width=img.width;c.height=img.height
+    const ctx=c.getContext('2d');ctx.drawImage(img,0,0)
+    const data=ctx.getImageData(0,0,c.width,c.height).data
+    let lit=0,dark=0
+    for(let i=0;i<data.length;i+=4){if(data[i]>70)lit++;if(data[i]<40)dark++}
+    return lit>c.width*c.height*.04&&dark>c.width*c.height*.3
+   },png.toString('base64'))
+   assert.ok(visible,'Invisible '+view+' anatomy at '+width+'px in '+(night?'dark':'light')+' mode')
+  }
+ }
+ await click('aspect:3D')
+
  await page.locator('main button[data-do="zone:Chest"]').first().click();await click('expandMap')
  await page.locator('dialog [data-do="aspect:Both"]').click()
  await page.locator('dialog .plate svg').waitFor()
