@@ -41,8 +41,11 @@ jobs:
           export ANDROID_USER_HOME="$HOME/.android"
           mkdir -p "$ANDROID_AVD_HOME"
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -p "$ANDROID_AVD_HOME/stride.avd" -d pixel_6 -n stride -k "system-images;android-35;google_apis;x86_64"
+          image="system-images;android-35;default;x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list > "$RUNNER_TEMP/android-packages"
+          if ! grep -Fq "$image" "$RUNNER_TEMP/android-packages"; then image="system-images;android-35;google_apis;x86_64"; fi
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "$image"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -p "$ANDROID_AVD_HOME/stride.avd" -d pixel_6 -n stride -k "$image"
           "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" list avd
           if [ ! -f "$ANDROID_AVD_HOME/stride.ini" ]; then
             ini=$(find "$HOME" -name stride.ini -print -quit)
@@ -50,8 +53,9 @@ jobs:
               printf 'avd.ini.encoding=UTF-8\npath=%s/stride.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/stride.ini"
             fi
           fi
+          sed -i -E 's/^hw.lcd.width *=.*/hw.lcd.width=720/;s/^hw.lcd.height *=.*/hw.lcd.height=1540/;s/^hw.lcd.density *=.*/hw.lcd.density=300/' "$ANDROID_AVD_HOME/stride.avd/config.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds
-          "$ANDROID_HOME/emulator/emulator" -avd stride -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd stride -no-window -gpu lavapipe -feature -Vulkan -cores 2 -memory 3072 -no-snapshot -no-audio -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
           sleep 6
           kill -0 "$pid" || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
@@ -61,8 +65,6 @@ jobs:
             sleep 2
           done
           adb shell input keyevent 82
-          adb shell wm size 720x1540
-          adb shell wm density 300
           sleep 18
           adb install android/app/build/outputs/apk/debug/app-debug.apk
           adb shell am start -W -n app.stride.training/.MainActivity
@@ -70,8 +72,9 @@ jobs:
             local f="$1" pattern="$2"
             for attempt in {1..10}; do
               sleep 5
-              adb exec-out screencap -p > "$f.png"
-              tesseract "$f.png" stdout --psm 11 > "$f.png.txt"
+              kill -0 "$pid" || { tail -60 "$RUNNER_TEMP/emulator.log"; return 1; }
+              adb exec-out screencap -p > "$f.png" || continue
+              tesseract "$f.png" stdout --psm 11 > "$f.png.txt" || continue
               # Only dismiss the Pixel Launcher ANR. A Stride fault must still fail.
               if grep -Eiq 'Pixel Launcher' "$f.png.txt" && grep -Eiq 'responding' "$f.png.txt"; then
                 echo "Android launcher blocked the app. Selecting Wait."
