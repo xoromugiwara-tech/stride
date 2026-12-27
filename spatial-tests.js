@@ -73,6 +73,16 @@ assert.match(app.innerHTML,/data-model="Body"/)
 click('aspect:Both');assert.match(app.innerHTML,/viewBox="0 0 1254 1254"/)
 click('aspect:3D')
 {
+ const sand=makeSand(90,55),sandStart=sand.grid.join('')
+ for(let i=0;i<60;i++)sand.step(1)
+ assert.ok(sand.grains.length>0&&sand.grid.join('')!==sandStart)
+ assert.ok(sand.grains.every(p=>Number.isFinite(p.x+p.y+p.vx+p.vy)))
+ assert.ok(hazeField(60,40).some((v,i)=>i%4===3&&v>10))
+ assert.ok(film(0)===0&&film(.5)<film(2)&&film(100)<=255)
+ const heroPixels=new Uint8ClampedArray(40000),weightPixels=new Uint8ClampedArray(40000)
+ drawSculpt('Today',100,100,0,0,{Chest:'#ff600b'},heroPixels)
+ drawWeight(100,100,weightPixels)
+ assert.ok(heroPixels.every((v,i)=>v===weightPixels[i]),'Today hero must render the original dumbbell')
  const seen=new Set()
  for(let a of [0,1.4,Math.PI,-1.4]){
  let img=new Uint8ClampedArray(180*260*4)
@@ -80,7 +90,10 @@ click('aspect:3D')
  for(let id of hit)seen.add(sculptNames[id])
  assert.ok(hit.filter(x=>x).length>2600)
  }
- for(let z of zones)assert.ok(seen.has(z))
+ assert.ok(studioMaps.env[0].some(x=>x>1))
+ for(const map of Object.values(studioMaps.surface))assert.ok(map.every(Number.isFinite)&&map.some(v=>v!==map[0]))
+ for(let z of [...zones,...Object.keys(muscleParts)])assert.ok(seen.has(z),z+" should be selectable")
+ for(const h of [368,820]){const w=Math.round(.7*h),img=new Uint8ClampedArray(w*h*4);const hit=drawSculpt("Body",w,h,0,0,{},img);assert.ok(hit.some(i=>sculptNames[i]==="Chest"));assert.ok(hit.some(i=>sculptNames[i]==="Quads"))}
  for(let k of ['Training','Fuel','Progress','Today','Active'])assert.ok(drawSculpt(k,100,100,.37,-.48,{},new Uint8ClampedArray(40000)).some(Boolean))
 }
 for (const z of zones){
@@ -108,14 +121,14 @@ assert.match(app.innerHTML,/Sets per exercise/)
  head.querySelector=()=>fig
  app.querySelector=()=>fig;app.animate=fig.animate;app.querySelectorAll=selector=>selector.startsWith('[data-count]')?[fig]:[elem(),elem()]
  lastScreen='';animateScreen(null)
- assert.equal(nodes.length,2);assert.ok(events.some(e=>e.opt.delay===560))
- assert.equal(fig.textContent,'0');frames.splice(0).forEach(fn=>fn(2100));assert.equal(fig.textContent,'35')
+ assert.equal(nodes.length,0);assert.ok(events.some(e=>e.opt.duration===490));assert.ok(events.every(e=>e.opt.delay===0))
+ assert.equal(fig.textContent,'35');frames.splice(0).forEach(fn=>fn(2100));assert.equal(fig.textContent,'35')
  events.filter(e=>e.onfinish).forEach(e=>e.onfinish());assert.ok(nodes.every(n=>!n.isConnected))
  events.length=0;animateScreen(null);assert.equal(events.length,0)
- innerWidth=1380;click('Training');assert.ok(events.some(e=>e.opt.duration===390));assert.equal(nodes.length,2)
+ innerWidth=1380;click('Training');assert.ok(events.some(e=>e.opt.duration===310));assert.equal(nodes.length,0)
  reduced=true;events.length=0;click('Progress');assert.equal(events.length,0)
  reduced=false;gym().motion=false;click('Today');assert.equal(events.length,0)
  gym().motion=true;click('begin');events.length=0;$('reps').value=8;$('weight').value=5;click('log')
- assert.equal(events.length,1);assert.equal(events[0].opt.duration,220)
+ assert.deepEqual(events.map(e=>e.opt.duration),[285,190]);assert.equal(events[0].kf[1].scale,'1 1')
 }
 console.log('Passed front and back map, zoom, selection, launch, navigation, counter, set logging and reduced motion checks')

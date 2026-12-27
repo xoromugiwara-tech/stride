@@ -1,5 +1,5 @@
-const id='stride-carbon-v6';
-const files=['./','./index.html','./importer.js','./cloud.js','./kitchen.js','./coaching.js','./movement.js','./app.js','./model.js','./basket.js','./menus.js','./food.js','./style.css',"./catalog.js","./gym.js","./atlas.js","./studio.js","./journal.js","./actions.js","./atlas.css","./anatomy.png",'./meal.webp','./icon.png','./small.png','./Display.ttf','./Manrope.ttf','./app.webmanifest'];
+const id='stride-sync-v22';
+const files=['./','./index.html','./importer.js','./cloud.js','./kitchen.js','./coaching.js','./movement.js','./mobile.js','./pulse.js','./diary.js','./sculpt.js','./progression.js','./navigation.js','./app.js','./model.js','./basket.js','./menus.js','./food.js','./style.css',"./catalog.js","./gym.js","./atlas.js","./studio.js","./journal.js","./actions.js","./atlas.css","./pace.css","./Barlow.ttf","./sprint.webp","./anatomy.png",'./meal.webp','./icon.png','./small.png','./Display.ttf','./Manrope.ttf','./app.webmanifest'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(id).then(c=>c.addAll(files))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('stride-')&&k!==id).map(k=>caches.delete(k))))));
 self.addEventListener('fetch',e=>{

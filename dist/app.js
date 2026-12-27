@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id),app=$('app'),modal=$('modal'),head=$('head')
 const paths={
+cloud:'M6 18a4.5 4.5 0 0 1-.4-9A7 7 0 0 1 19 10a4 4 0 0 1-1 8H6Z',
 arrow:'M3 12h18M14 5l7 7-7 7',chevron:'M9 6l6 6-6 6',expand:'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
 logo:'M1 20 10 4h5L6 20z M9 20 18 4h5l-9 16z M17 20l5-9v9z',
 Today:'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
@@ -23,16 +24,48 @@ const btn=(a,t,k='')=>B(a,(k?icon(k):'')+t,'primary'),secondary=(a,t,k='')=>B(a,
 const money=n=>'₹'+Number(n.toFixed(2)).toLocaleString('en-IN',{maximumFractionDigits:2})
 const field=(id,t,v,min=0,max=99999,step=1)=>'<label class="field">'+t+'<input id="'+id+'" type="number" inputmode="'+(step===1?'numeric':'decimal')+'" required min="'+min+'" max="'+max+'" step="'+step+'" value="'+esc(v)+'"></label>'
 const select=(id,t,arr,val)=>'<label class="field">'+t+'<select id="'+id+'">'+arr.map(x=>{let [v,l]=Array.isArray(x)?x:[x,x];return '<option value="'+esc(v)+'" '+(v==val?'selected':'')+'>'+l+'</option>'}).join('')+'</select></label>'
-const defaults=()=>({p:{name:'',days:[1,3,5],difficulty:1,equipment:false,goal:'Balance',sets:2,swaps:{}},h:[],active:null,f:{have:{},edit:{},exclude:[],budget:150,serves:1,diet:'Vegetarian',sort:'Cost'},saved:[],choices:{},meals:[]})
+const defaults=()=>({night:true,p:{name:'',days:[1,3,5],difficulty:1,equipment:false,goal:'Balance',sets:2,swaps:{}},h:[],active:null,f:{have:{},edit:{},exclude:[],budget:150,serves:1,diet:'Vegetarian',sort:'Cost'},saved:[],choices:{},meals:[]})
 let db=defaults(),storage=true,tab='Today',day=dateKey(),today=day,focus=0,editing,mealId,storeIdx,toastTimer
-try{db=JSON.parse(localStorage.getItem('stride.v1'))||db}catch{storage=false}
-function save(){try{localStorage.setItem('stride.v1',JSON.stringify(db));storage=true}catch{storage=false}}
+// Preserve a malformed original before allowing any new autosave.
+let rescueRaw=null,writeBlocked=false
+try{
+ const raw=localStorage.getItem('stride.v1')
+ rescueRaw=localStorage.getItem('stride.recovery')??null
+ if(raw!=null){
+  try{
+   const saved=JSON.parse(raw)
+   if(!saved?.p||!Array.isArray(saved.p.days)||!saved.f||!Array.isArray(saved.meals)||!Array.isArray(saved.saved)||!Array.isArray(saved.h)||!saved.choices)throw Error()
+   for(const record of [...saved.h,...(saved.active?[saved.active]:[])]){
+    if(!Array.isArray(record.items)||!record.items.every(m=>Array.isArray(m.done)&&(Object.hasOwn(exercises,m.id)||Object.hasOwn(saved.gym?.custom||{},m.id))))throw Error()
+   }
+   if(saved.active&&!saved.active.items[saved.active.index])throw Error()
+   db=saved
+  }catch{
+   if(rescueRaw!=null&&rescueRaw!==raw)writeBlocked=true
+   else{
+    rescueRaw=raw
+    try{localStorage.setItem('stride.recovery',raw);writeBlocked=localStorage.getItem('stride.recovery')!==raw}catch{writeBlocked=true}
+   }
+   storage=!writeBlocked
+  }
+ }
+}catch{storage=false;writeBlocked=true}
+function save(){
+ if(writeBlocked){storage=false;return}
+ try{localStorage.setItem('stride.v1',JSON.stringify(db));storage=true}
+ catch{storage=false}
+ if(storage)queueSync()
+}
+function recoveryMessage(){
+ if(rescueRaw===null)return ''
+ return '<aside class="recoveryNotice"><strong>Unreadable save found</strong><p>Stride kept the original data. Export it before restoring a known backup.</p>'+secondary('rescue','Export unreadable save')+B('data','Your data','text')+'</aside>'
+}
 function notice(s){pushToast(s)}
-function openBox(t,html){modal.innerHTML='<div class="between"><h2>'+t+'</h2>'+B('close',icon('close'),'square','Close')+'</div><div class="pad">'+html+'</div>';if(!modal.open)modal.showModal();modal.scrollTop=0}
-const closeBox=()=>modal.close()
+function openBox(t,html,key){panels.show(t,html,key)}
+const closeBox=()=>panels.close()
 const total=()=>db.h.reduce((n,w)=>n+w.xp,0)
 function chosen(k){return db.choices[k]??nextPlan(db.p,k)}
-function planFor(k){return scheduled(k)}
+function planFor(k){return pulse.adjust(scheduled(k),k)}
 function pretty(k,opts={weekday:'long',day:'numeric',month:'long'}){return new Date(k+'T12:00:00').toLocaleDateString('en-IN',opts)}
 const short=k=>pretty(k,{day:'numeric',month:'short'})
 function caption(t,s,act=''){return '<div class="page between">'+sculpture(tab)+'<div><h1>'+t+'</h1><p>'+s+'</p></div>'+act+'</div>'}
@@ -47,8 +80,8 @@ function moveRow(m,i,act='guide',trailing=''){
  let x=exercises[m.id];return B(act+':'+m.id+':'+i,'<span class="iconbox">'+icon(x[4]?'clock':x[5]?'Training':['squat','step','raise','march'].includes(m.id)?'run':['bridge','bird','dead'].includes(m.id)?'target':'layers')+'</span><span class="grow">'+esc(x[0])+'<small>'+esc(x[1])+'</small></span>'+(trailing||'<span class="muted">'+m.sets+' × '+m.target+(x[4]?' sec':' reps')+'</span>'+icon('info')),'row')
 }
 function mealCard(){return '<section class="fuelpic"><span class="kicker">'+icon('Fuel')+' Nutritionist</span><h2>Fuel your<br>training</h2>'+secondary('Fuel','Plan a meal')+'</section>'}
-function duration(w){return Math.max(1,Math.ceil(w.items.reduce((n,m)=>n+m.sets*((m.rest??gym().rest)+(exercises[m.id][4]?m.target:m.target*4)),0)/60))}
-function settings(){editing=structuredClone(db.p);openBox('Your plan','<label class="field">Display name<input id="name" maxlength="22" value="'+esc(editing.name)+'" placeholder="Your name"></label>'+select('goal','Training focus',['Balance','Strength','Stamina'],editing.goal)+select('ability','Experience',[[0,'Getting started'],[1,'Regular'],[2,'Experienced']],editing.difficulty)+select('sets','Sets per exercise',[[1,'1 · Quick'],[2,'2 · Standard'],[3,'3 · Extended']],editing.sets)+select('equipment','Equipment',[[0,'Bodyweight only'],[1,'Dumbbells available']],+editing.equipment)+'<div><h3>Training days</h3><div class="week" id="days"></div></div><small>Other days are for recovery. Rest days preserve your streak. Earn 5 XP per completed set when you finish a session. Default targets adjust after two recent sessions based on completed sets and effort.</small>'+field('defaultRest','Default rest · seconds',gym().rest,0,900)+select('effortMode','Effort tracking',['RPE','RIR','Off'],gym().effort)+'<small>RPE rates effort from 1 to 10. RIR records reps left, converted to RPE in history.</small>'+select('startsOn','Week starts on',[[1,'Monday'],[0,'Sunday']],gym().weekStart)+select('motion','Interface motion',['On','Off'],gym().motion?'On':'Off')+'<label class="flex"><input type="checkbox" id="defaultOnly">Clear schedule overrides and use the default plan</label>'+btn('savePlan','Save plan')+B('data','Backups and CSV export','text')+B('swapsClear','Clear remembered swaps','text')+'<small>Stored in this browser on this device. Export a copy before clearing browser data. Changing the plan leaves your active session intact.</small>');daysUI()}
+function duration(w){return Math.max(1,Math.ceil(estimatedSeconds(w.items)/60))}
+function settings(){editing=structuredClone(db.p);openBox('Your plan',manual.entry()+'<label class="field">Display name<input id="name" maxlength="22" value="'+esc(editing.name)+'" placeholder="Your name"></label>'+select('goal','Training focus',['Balance','Strength','Stamina'],editing.goal)+select('ability','Experience',[[0,'Getting started'],[1,'Regular'],[2,'Experienced']],editing.difficulty)+select('sets','Maximum sets per exercise',[[1,'1 · Quick'],[2,'2 · Standard'],[3,'3 · Extended']],editing.sets)+trainingControls(editing)+'<div><h3>Training days</h3><div class="week" id="days"></div></div><small>Other days are for recovery. Rest days preserve your streak. Earn 5 XP per completed set when you finish a session. Default targets use up to six recent regular sessions, completed sets and effort.</small>'+field('defaultRest','Default rest · seconds',gym().rest,0,900)+select('effortMode','Effort tracking',['RPE','RIR','Off'],gym().effort)+'<small>RPE rates effort from 1 to 10. RIR records reps left, converted to RPE in history.</small>'+select('startsOn','Week starts on',[[1,'Monday'],[0,'Sunday']],gym().weekStart)+select('motion','Interface motion',['On','Off'],gym().motion?'On':'Off')+'<label class="flex"><input type="checkbox" id="defaultOnly">Clear schedule overrides and use adaptive training</label>'+btn('savePlan','Save plan')+B('data','Backups and CSV export','text')+B('swapsClear','Clear remembered swaps','text')+'<small>Stored in this browser on this device. Export a copy before clearing browser data. Changing the plan leaves your active session intact.</small>');daysUI();syncGearOptions()}
 function daysUI(){$('days').innerHTML=[1,2,3,4,5,6,0].map(i=>B('day:'+i,'<b>'+dayNames[i]+'</b>','day '+(editing.days.includes(i)?'now':''))).join('')}
 function custom(){openBox('Custom session','<p>Select your exercises. You can change the sets as you go.</p><div>'+Object.entries(exercises).filter(([k,x])=>!k.match(/^c[0-9]/)&&(!x[5]||db.p.equipment)).map(([k,x])=>'<label class="row"><input type="checkbox" name="moves" value="'+k+'">'+esc(x[0])+'</label>').join('')+'</div><div class="fixedbtn">'+btn('start:5','Start selected','play')+'</div>')}
 function start(id){
@@ -65,15 +98,16 @@ function ticks(){
  let w=db.active;$('timer').textContent=clock(secs(w));let remaining=w.rest-secs(w);if($('rest')){$('rest').hidden=remaining<=0;if(remaining>0)$('restTime').textContent=clock(remaining)}
 }
 function finish(){
- let w=db.active;if(!w||!w.items.every(m=>m.done.length===m.sets))return
- let before=level(total()),xp=earned(w);db.h.unshift({...w,day:w.logDate||dateKey(),seconds:w.manual?0:secs(w),xp});db.h=timeline(db.h);let g=gym();if(!w.partial&&!w.manual&&g.mode==='Rotation'&&g.rotation.length&&g.rotation[g.pointer%g.rotation.length]===w.source)g.pointer=(g.pointer+1)%g.rotation.length;db.active=null;save();let after=level(total());go('Progress')
- openBox('Session complete','<div class="center"><div class="badge" style="margin:auto">'+after.rank+'</div><h2 class="display">+'+xp+' XP</h2><p>'+(after.rank!==before.rank?'Promoted to rank '+after.rank:after.l>before.l?'Level up! Level '+after.l:'Level '+after.l+' · '+(after.next-after.left)+' XP to go')+'</p>'+meter(after.left,after.next)+'<p>'+esc(w.title)+' · '+clock(w.manual?0:secs(w))+'</p></div>'+btn('Fuel','Plan a meal','Fuel')+B('close','See progress','text'))
+ let w=db.active;if(!w||!w.items.length||!w.items.every(m=>m.done.length===m.sets&&recordSets(m).length))return
+ for(const m of w.items)delete m.entryDraft
+ let previous=journey.summarize(),before=level(total()),xp=earned(w);db.h.unshift({...w,day:w.logDate||dateKey(),seconds:w.manual?0:secs(w),xp});db.h=timeline(db.h);let g=gym();if(!w.partial&&!w.manual&&g.mode==='Rotation'&&g.rotation.length&&g.rotation[g.pointer%g.rotation.length]===w.source)g.pointer=(g.pointer+1)%g.rotation.length;db.active=null;save();let after=level(total());go('Progress')
+ openBox('Session complete','<div class="center"><div class="badge" style="margin:auto">'+after.rank+'</div><h2 class="display">+'+xp+' XP</h2><p>'+(after.rank!==before.rank?'Promoted to rank '+after.rank:after.l>before.l?'Level up! Level '+after.l:'Level '+after.l+' · '+(after.next-after.left)+' XP to go')+'</p>'+meter(after.left,after.next)+'<p>'+esc(w.title)+' · '+clock(w.manual?0:secs(w))+'</p></div>'+journey.summary(previous,journey.summarize())+btn('Fuel','Plan a meal','Fuel')+B('close','See progress','text'))
 }
 let resultLimit=12;let fuelMode=db.f.pantryOnly?'Pantry only':'Budget',mealType='All',mealQuery=''
 const units=(n,u)=>n+' '+(u==='pc'?(n===1?'piece':'pieces'):u)
 function fuel(){
  let f=db.f
- return caption('Kitchen','Plan with what you have. Compare what you need.',B('prices','Prices '+icon('edit'),'secondary'))+'<div class="grid fuelgrid"><div class="stack"><section class="card panel"><h2>Plan a meal</h2><div class="tabs">'+['Budget','Pantry only'].map(m=>B('mode:'+m,m,'chip '+(m===fuelMode?'sel':''))).join('')+'</div><div class="fields">'+(fuelMode==='Budget'?field('budget','Total budget (₹)',f.budget,0,100000,.01):'')+field('serves','Servings',f.serves,1,12)+'</div><div class="fields">'+select('diet','Diet',['Vegetarian','Vegan','Includes eggs'],f.diet)+select('sort','Prefer',[['Cost','Lower bill'],['Protein','More protein'],['Time','Less time']],f.sort)+'</div><div class="between"><h3>In your kitchen</h3>'+B('pantry','Edit pantry','text')+'</div><div class="tabs">'+(foods.filter(i=>f.have[i.key]>0).map(i=>B('pantry',i.name+' · '+units(f.have[i.key],i.unit),'chip')).join('')||'<small>Add quantities to use what you have first. Grains and pulses are weighed dry.</small>')+'</div>'+B('avoid',f.exclude.length?'Excluded foods ('+f.exclude.length+')':'Exclude ingredients','text')+btn('search','Find meals','Fuel')+secondary('bundle','Plan three meals','layers')+(db.saved.length?B('saved','View saved meals','text'):'')+'<small>Pantry staples like water, salt, oil and basic spices are assumed. Check labels for allergens. Protein is an estimate per serving.</small></section><section class="card"><h2>Meal log</h2>'+(db.meals.length?db.meals.slice(0,8).map((m,i)=>'<div class="row logrow"><div class="grow">'+recipes[m.idx][0]+'<small>'+short(m.day)+' · 1 serving'+(Object.keys(m.used||{}).length?' · pantry deducted':'')+'</small></div>'+B('unmeal:'+i,'Undo','text')+'</div>').join(''):'<small class="space">Meals you log will show up here.</small>')+'</section></div><div class="stack"><div class="finder"><input id="mealQuery" type="search" aria-label="Search meals and ingredients" placeholder="Search recipes or ingredients" value="'+esc(mealQuery)+'"><div class="tabs">'+['All','Meals','Snacks'].map(t=>B('kind:'+t,t,'chip '+(mealType===t?'sel':''))).join('')+'</div></div><div class="stack" id="results"></div></div></div>'
+ return caption('Fuel','Plan meals with your pantry and budget.',B('prices','Prices '+icon('edit'),'secondary')) +diary.tile()+'<div class="grid fuelgrid"><div class="stack"><section class="card panel"><h2>Plan a meal</h2>'+(liveServices.ai?'':upcoming('AI nutritionist'))+'<div class="tabs">'+['Budget','Pantry only'].map(m=>B('mode:'+m,m,'chip '+(m===fuelMode?'sel':''))).join('')+'</div><div class="fields">'+(fuelMode==='Budget'?field('budget','Total budget (₹)',f.budget,0,100000,.01):'')+field('serves','Servings',f.serves,1,12)+'</div><div class="fields">'+select('diet','Diet',['Vegetarian','Vegan','Includes eggs'],f.diet)+select('sort','Prefer',[['Cost','Lower bill'],['Protein','More protein'],['Time','Less time']],f.sort)+'</div><div class="between"><h3>In your kitchen</h3>'+B('pantry','Edit pantry','text')+'</div><div class="tabs">'+(foods.filter(i=>f.have[i.key]>0).map(i=>B('pantry',i.name+' · '+units(f.have[i.key],i.unit),'chip')).join('')||'<small>Add quantities to use what you have first. Grains and pulses are weighed dry.</small>')+'</div>'+btn('search','Find meals','Fuel')+B('avoid',f.exclude.length?'Excluded foods ('+f.exclude.length+')':'Exclude ingredients','text')+secondary('bundle','Plan three meals','layers')+(db.saved.length?B('saved','View saved meals','text'):'')+'<small>Pantry staples like water, salt, oil and basic spices are assumed. Check labels for allergens. Protein is an estimate per serving.</small></section><section class="card"><h2>Meal log</h2>'+(db.meals.length?db.meals.slice(0,8).map((m,i)=>'<div class="row logrow"><div class="grow">'+recipes[m.idx][0]+'<small>'+short(m.day)+' · 1 serving'+(Object.keys(m.used||{}).length?' · pantry deducted':'')+'</small></div>'+B('unmeal:'+i,'Undo','text')+'</div>').join(''):'<small class="space">Meals you log will show up here.</small>')+'</section></div><div class="stack"><div class="finder"><input id="mealQuery" type="search" aria-label="Search meals and ingredients" placeholder="Search recipes or ingredients" value="'+esc(mealQuery)+'"><div class="tabs">'+['All','Meals','Snacks'].map(t=>B('kind:'+t,t,'chip '+(mealType===t?'sel':''))).join('')+'</div></div><div class="stack" id="results"></div></div></div>'
 }
 function results(){
  let f=db.f,query=mealQuery.trim().toLowerCase(),all=mealOptions(f,foods).filter(r=>(mealType==='All'||(mealType==='Snacks'?[14,17].includes(r.idx):![14,17].includes(r.idx)))&&(r.name+' '+r.items.map(x=>x.name+' '+x.key).join(' ')).toLowerCase().includes(query)),rs=all.filter(r=>r.best.total<=limitCents())
@@ -88,7 +122,7 @@ function avoid(){
 }
 const link=(o,t)=>'<a href="'+esc(o.url)+'" target="_blank" rel="noopener noreferrer">'+esc(t)+'</a>'
 function prices(){
- openBox('Compare pack prices','<small>Reference listings checked 25 Dec 2026. Prices vary by location. Open a product to verify your local price, then edit the ₹ amount for the same pack. Blank restores the reference.</small>'+foods.map(i=>'<div><h3>'+i.name+'</h3><div class="fields space">'+i.offers.map(o=>'<div>'+link(o,o.store)+'<small>'+esc(o.title)+'</small>'+field('price'+i.key+o.store,units(o.qty,i.unit)+' · ₹',packPrice(db.f,i.key,o),.01,100000,.01)+'</div>').join('')+'</div></div>').join('')+'<div class="fixedbtn">'+btn('saveprices','Update comparisons')+'</div>')
+ openBox('Compare pack prices',(liveServices.prices?'':upcoming('Live price updates'))+'<small>Reference listings checked 25 Dec 2026. Prices vary by location. Open a product to verify your local price, then edit the ₹ amount for the same pack. Blank restores the reference.</small>'+foods.map(i=>'<div><h3>'+i.name+'</h3><div class="fields space">'+i.offers.map(o=>'<div>'+link(o,o.store)+'<small>'+esc(o.title)+'</small>'+field('price'+i.key+o.store,units(o.qty,i.unit)+' · ₹',packPrice(db.f,i.key,o),.01,100000,.01)+'</div>').join('')+'</div></div>').join('')+'<div class="fixedbtn">'+btn('saveprices','Update comparisons')+'</div>')
 }
 function recipe(id){
  let r=mealOptions(db.f,foods).find(r=>r.idx===id);if(!r)return rerender('Check your diet and exclusions')
@@ -98,9 +132,10 @@ function recipe(id){
 function render(){
  const prev=head.querySelector?.('.navitem.sel .pip')?.getBoundingClientRect()
  today=dateKey();let p=db.p;if(document.body)document.body.dataset.motion=gym().motion?'on':'off'
- head.innerHTML='<div class="wrap">'+B('Today',icon('logo')+'<span>Stride</span>','brand')+'<nav class="nav">'+['Today','Training','quick','Fuel','Progress'].map(k=>k==='quick'?B('quick',icon('plus'),'quick','Quick actions'):B(k,'<i class="pip"></i>'+icon(k)+'<span>'+k+'</span>','navitem '+(tab===k||tab==='Active'&&k==='Training'?'sel':''))).join('')+'</nav><div class="flex"><span class="pill">'+icon('flame')+streak(db.h,p,today)+' day'+(streak(db.h,p,today)===1?'':'s')+'</span>'+B('settings',p.name?esc(p.name.slice(0,1).toUpperCase()):icon('person'),'avatar','Edit profile')+'</div></div>'
- app.innerHTML=(!storage?'<p>Device storage unavailable. Export your data before leaving.</p>':'')+({Today:spatialHome,Training:trainingHub,Progress:profilePlus,Fuel:fuel,Active:()=>sessionLog(db.active,db.active.items[db.active.index])}[tab])()
- if(tab!=='Active'){const spot=app.querySelector?.('.schedule,.page');spot?.insertAdjacentHTML?.('afterend',toolsForPage())}if(tab==='Fuel'){results();rollDigits()}ticks();applyLook();mountSculpt(app);animateScreen(prev)
+ head.innerHTML='<div class="wrap">'+B('Today',icon('logo')+'<span>Stride</span>','brand')+'<nav class="nav">'+['Today','Training','quick','Fuel','Progress'].map(k=>k==='quick'?B('quick',icon('plus'),'quick','Quick actions'):B(k,'<i class="pip"></i>'+icon(k)+'<span>'+k+'</span>','navitem '+(tab===k||tab==='Active'&&k==='Training'?'sel':''))).join('')+'</nav><div class="flex"><span class="pill">'+icon('flame')+streak(db.h,p,today)+' day'+(streak(db.h,p,today)===1?'':'s')+'</span>'+B('cloud:open',icon('cloud')+'<span id="syncLabel">'+syncLabel()+'</span>','syncControl','Account and sync')+manual.iconButton()+B('settings',p.name?esc(p.name.slice(0,1).toUpperCase()):icon('person'),'avatar','Edit profile')+'</div></div>'
+ app.innerHTML=(tab==='Today'?recoveryMessage():'')+(!storage?'<p>Device storage unavailable. Export your data before leaving.</p>':'')+({Today:spatialHome,Training:trainingHub,Progress:profilePlus,Fuel:fuel,Active:()=>sessionLog(db.active,db.active.items[db.active.index])}[tab])()
+ if(tab==='Active')setDrafts.restore(db.active.items[db.active.index])
+ if(tab!=='Active'){const spot=app.querySelector?.(({Today:'.desk>.sheet',Fuel:'.fuelMetrics',Progress:'.stack>.three',Training:'.page'})[tab]||'.page');spot?.insertAdjacentHTML?.('afterend',toolsForPage())}if(tab==='Fuel'){results();rollDigits()}ticks();applyLook();paintSync();mountSculpt(app);animateScreen(prev)
 }
 function rerender(msg){closeBox();save();render();if(msg)notice(msg)}
 function advance(w){let i=w.items.findIndex(m=>m.done.length<m.sets);if(i>=0)w.index=i}
@@ -118,10 +153,23 @@ document.addEventListener('click',e=>{
  let [a,k,j]=b.dataset.do.split(':'),n=+k,w=db.active,m=w?.items[w.index],f=db.f
  if(tab==='Fuel'&&!modal.open&&['bundle','saved','recipe','mode','avoid','pantry','prices','kind','quick','weekMeals','localPrices'].includes(a)&&$('serves').value!==undefined&&$('diet').value&&!mealUpdate())return
  if(['Today','Training','Fuel','Progress'].includes(a))return go(a)
+ if(db.pulse?.haptics&&navigator.vibrate)navigator.vibrate(8)
+ panels.begin(b)
+ if(a==='panelBack'||a==='close')return panels.back()
+ if(a==='help')return manual.show(k,j)
+ if(a==='libraryBack'&&panels.depth)return panels.back()
+ if(a==='backPicker'&&panels.depth&&picker!=='draft')return panels.back()
+ if(a==='journey')return journey.page(k,j)
+ if(a==='mobile')return mobile.handle(k,j)
+ if(a==='shop')return compareShop.handle(k,+j)
+ if(a==='pulse')return pulse.handle(k,+j)
+ if(a==='diary')return diary.handle(k,+j)
  if(gymAction(a,k,j)!==false)return
  switch(a){
- case 'close':return closeBox()
- case 'date': selectedZone='';day=k;tab='Today';render();scrollTo(0,0);return
+
+ case 'date': if(modal.open)closeBox();selectedZone='';day=k;tab='Today';render();scrollTo(0,0);return
+ case 'trainingReview':return trainingReview()
+ case 'weekAhead':return programWeek()
  case 'settings':return settings()
  case 'day':editing.days=editing.days.includes(n)?editing.days.filter(d=>d!==n):[...editing.days,n];daysUI();return
  case 'welcome':return welcome()
@@ -142,9 +190,11 @@ document.addEventListener('click',e=>{
  case 'savePlan':if(!valid('defaultRest')||($('firstBudget')&&!valid('firstBudget')))return;
  if(!editing.days.length){$('days').previousElementSibling.textContent='Select at least one training day';return}
  if($('firstDiet')?.value){db.f.diet=$('firstDiet').value;db.f.budget=+$('firstBudget').value;db.setup=true}
- db.p={...editing,name:$('name').value.trim(),equipment:!!+$('equipment').value,goal:$('goal').value,difficulty:+$('ability').value,sets:+$('sets').value,swaps:+$('equipment').value===+editing.equipment?editing.swaps:{}}
- gym().rest=+$('defaultRest').value;gym().effort=$('effortMode').value;gym().weekStart=+$('startsOn').value;gym().motion=$('motion').value==='On';if($('defaultOnly').checked){gym().mode='Weekly';gym().schedule={};gym().oneDay={}}db.choices={};return rerender('Plan updated')
+ db.p=saveTrainingProfile(editing)
+ gym().rest=+$('defaultRest').value;gym().effort=$('effortMode').value;gym().weekStart=+$('startsOn').value;gym().motion=$('motion').value==='On';if($('defaultOnly').checked){gym().mode='Weekly';gym().schedule={};gym().oneDay={};db.choices={}}return rerender('Plan updated')
  case 'cloud':return cloudAction(k)
+ case 'clearRescue':if(!writeBlocked&&rescueRaw!==null&&globalThis.confirm?.('Remove the unreadable copy from this device? Export it first if you want to keep it.')){try{save();if(!storage)return notice('Could not save your current data');localStorage.removeItem('stride.recovery');rescueRaw=null;rerender('Unreadable copy removed')}catch{notice('Could not remove the copy')}}return
+ case 'rescue':if(rescueRaw!==null)download('Stride-unreadable.json',rescueRaw,'application/json');return
  case 'backup':{if(globalThis.StrideAndroid)return StrideAndroid.exportFile('Stride-'+today+'.json',JSON.stringify(db,null,2));let l=document.createElement('a');l.download='Stride-'+today+'.json';l.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));l.click();setTimeout(()=>URL.revokeObjectURL(l.href),5000);return}
  case 'view':{let v=build(n,db.p,db.h);return openBox(v.title,'<p>'+duration(v)+' min · '+v.items.length+' moves · +'+earned(v)+' XP</p><div>'+v.items.map(z=>'<div class="row"><span class="grow">'+esc(exercises[z.id][0])+'</span>'+z.sets+' × '+z.target+(exercises[z.id][4]?' sec':' reps')+'</div>').join('')+'</div>'+(w?btn('resume','Resume current session'):btn('start:'+n,'Start workout','play')+B('assign:'+n,'Use as today’s workout','text')))}
  case 'assign':delete gym().oneDay[today];db.choices[today]=n;save();return go('Today')
@@ -152,15 +202,15 @@ document.addEventListener('click',e=>{
  case 'custom':return custom()
  case 'resume':if(w){if(!w.since){w.since=Date.now();save()}return go('Active')}return
  case 'pause':if(w.since){w.elapsed=secs(w);w.since=0}else w.since=Date.now();return rerender()
- case 'end':return openBox('End session?','<p>Pause this workout to finish it later, or discard it without earning XP.</p>'+btn('hold','Save for later')+(w.items.some(m=>m.done.length)?secondary('partial','Finish with logged sets'):'')+B('discard','Discard session','text'))
+ case 'end':return openBox('End session?','<p>Pause this workout to finish it later, or discard it without earning XP.</p>'+btn('hold','Save for later')+(w.items.some(m=>recordSets(m).length)?secondary('partial','Finish with logged sets'):'')+B('discard','Discard session','text'))
  case 'hold':if(w.since){w.elapsed=secs(w);w.since=0}save();return go('Today')
  case 'discard':db.active=null;save();return go('Today')
  case 'skip':w.rest=0;save();ticks();return
  case 'jump':w.index=+j;rerender();scrollTo(0,0);return
  case 'next':advance(w);rerender();scrollTo(0,0);return
- case 'addset':if(m.sets<12)m.sets++;else return notice('Up to 12 sets per move');return rerender()
- case 'lessset':m.sets=Math.max(m.done.length,1,m.sets-1);return rerender()
- case 'undo':m.done.splice(n,1);w.rest=0;return rerender()
+ case 'addset':if(workingGoal(m)<12)m.sets++;else return notice('Up to 12 sets per move');return rerender()
+ case 'lessset':if(workingGoal(m)>1&&m.done.length<m.sets)m.sets--;return rerender()
+ case 'undo':if(m.done[n]?.extraWarmup)m.sets--;m.done.splice(n,1);w.rest=0;return rerender()
  case 'finish':return finish()
  case 'moreMeals':resultLimit+=12;return results()
  case 'search':if(mealUpdate())$('results').scrollIntoView({block:'start'});return
@@ -190,10 +240,12 @@ document.addEventListener('click',e=>{
  }
 })
 initGym(db)
+mobile.migrateFoods()
+panels.attach()
 modal.addEventListener?.('close',()=>{if(!modal.open&&document.querySelector?.('main .anatomy'))updatePlate()})
 setInterval(()=>{if(today!==dateKey()&&!modal.open){day=today=dateKey();render()}else ticks()},500)
 render()
-if(document.documentElement&&!db.setup&&!db.h.length&&!db.p.name&&!db.active)welcome()
+if(document.documentElement&&rescueRaw===null&&!db.setup&&!db.h.length&&!db.p.name&&!db.active)welcome()
 if(!globalThis.StrideAndroid&&'serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js').catch(()=>{})
 
 
@@ -227,17 +279,10 @@ function pushToast(s){
 }
 function rollDigits(){
  const el=$('results').querySelector?.('.roll')
- if(!el||!motionOK()||!el.animate)return
- const label=el.textContent
- el.setAttribute('aria-label',label)
- el.innerHTML=[...label].map(n=>'<i aria-hidden="true"><b>'+Array.from({length:+n+1},(_,i)=>i).join('<br>')+'</b></i>').join('')
- el.querySelectorAll('b').forEach((digit,i)=>digit.animate([{transform:'translateY(0)'},{transform:'translateY(-'+label[i]+'em)'}],{duration:410+i*80,easing:'cubic-bezier(.2,.75,.24,1)',fill:'forwards'}))
- const tag=$('results').querySelector('.decode'),word=tag.textContent
- tag.setAttribute('aria-label',word)
- for(let i=0;i<=word.length;i++)setTimeout(()=>{if(tag.isConnected)tag.textContent=word.slice(0,i)+word.slice(i).replace(/[a-z]/gi,()=>String.fromCharCode(65+Math.random()*26))},i*24)
+ if(el)moveUI(el,[{translate:'0 5px',opacity:.6},{translate:'0 0',opacity:1}],180)
 }
 function quickMenu(k){
- const links=[['library','Training','Find an exercise'],['pantry','Fuel','Pantry'],['prices','edit','Prices'],['settings','person','Profile']]
+ const links=[['help','info','How to use me'],['pulse:check','bolt','Daily check-in'],['pulse:menu','Fuel','Daily meals'],['diary:today','Fuel','Food diary'],['library','Training','Find an exercise'],['pantry','Fuel','Pantry'],['prices','edit','Prices'],['settings','person','Profile']]
  if(k)links.unshift(({Today:['planner','cal','Training schedule'],Training:['plates','Training','Plate calculator'],Fuel:db.saved.length?['saved','layers','Saved meals']:['bundle','layers','Three meals'],Progress:['data','Progress','Backup and restore']})[k])
  openBox('Shortcuts','<div class="shortcuts">'+links.map(([key,symbol,title],i)=>B(key,'<i style="--i:'+i+'">'+icon(symbol)+'</i>'+title,'jumpchip')).join('')+'</div>'+secondary('theme',db.night?'Light mode':'Dark mode')+'<div id="hits"></div><input id="quickQuery" type="search" aria-label="Search affordable recipes" placeholder="Find a recipe within your plan">')
 }
@@ -262,7 +307,7 @@ if(document.documentElement){
  const row=b.closest('.logrow'),entry=db.meals[+b.dataset.do.split(':')[1]]
  if(!entry||b.disabled||!row)return
  b.disabled=true
- row.animate([{height:row.offsetHeight+'px',opacity:1},{height:'0px',opacity:0,padding:0,transform:'translateX(-30px)'}],{duration:210,easing:'ease-in',fill:'forwards'}).finished.then(()=>{let n=db.meals.indexOf(entry);if(n>=0)undoMeal(n)})
+ row.animate([{opacity:1},{opacity:0,transform:'translateX(-16px)'}],{duration:150,easing:'ease-in',fill:'forwards'}).finished.catch(()=>{}).then(()=>{let n=db.meals.indexOf(entry);if(n>=0)undoMeal(n)})
  }
  },true)
  document.addEventListener('pointerdown',e=>{
@@ -298,7 +343,7 @@ if(document.documentElement){
  if(g.log){if(dx<0){const last=skip;skip=null;g.log.querySelector('button').click();skip=last}return}
  if(modal.open){
  if(modal.querySelector('.options'))bundle(bundleIndex+(dx<0?1:-1))
- else if(dx>0&&!modal.querySelector('input:not(#quickQuery),select,textarea'))closeBox()
+ else if(dx>0&&!modal.querySelector('input:not(#quickQuery),select,textarea'))panels.back()
  return
  }
  if(tab==='Active'||window.getSelection()?.toString())return

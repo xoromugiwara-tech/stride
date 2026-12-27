@@ -2,12 +2,12 @@ function gymAction(a,k,j){
  const g=gym(),w=db.active,n=Number(k),i=Number(j),val=id=>$(id).value,num=id=>Number(val(id))
  const validAll=()=>[...modal.querySelectorAll('input[type=number]')].every(el=>el.reportValidity())
  switch(a){
- case 'begin':return launch(planFor(today))
+ case 'begin':return pulse.status(today)==='Rest suggested'?pulse.handle('rest'):launch(planFor(today))
  case 'map':muscleView=k;selectedZone='';return updatePlate()
  case 'orbit':return orbitModel(k)
  case 'aspect':aspect=k;return updatePlate()
  case 'expandMap':return zoomPlate()
- case 'zone':selectedZone=selectedZone===k?'':k;return updatePlate()
+ case 'zone':subMuscle='';selectedZone=selectedZone===k?'':k;return updatePlate()
  case 'maphelp':return openBox('Reading the map','<p>Session highlights the workout you are viewing. Select a region or a muscle name to isolate it. Select it again to clear. Volume counts working sets over seven days by primary muscle. Gaps highlights areas with no working sets in that period.</p><p>Load is a training log estimate. Each set adds a fraction based on effort, falling by half every two days. Orange indicates high recent load, peach moderate, mint light and grey no history.</p><small>This is not a measurement of physical recovery. Choose any region to see related exercises.</small>')
  case 'zonebrowse':return findMoves('browse',k)
  case 'library':return findMoves()
@@ -15,6 +15,7 @@ function gymAction(a,k,j){
  case 'moreMoves':searchLimit+=25;return listMoves()
  case 'favorites':$('lookup').value=val('lookup')==='★'?'':'★';$('area').value=$('gear').value='All';return listMoves()
  case 'pin':case 'guidePin':g.pins=g.pins.includes(k)?g.pins.filter(v=>v!==k):[...g.pins,k];save();if(a==='pin')return listMoves();return teach(k)
+ case 'cue':return cue(k,+j)
  case 'guide':return teach(k)
  case 'newmove':return newMovement()
  case 'makeMove':{
@@ -102,9 +103,9 @@ function gymAction(a,k,j){
  let d=val('pastDay'),r=routine(val('pastPlan'));if(!validDate(d)||d>today)return studioError('Choose a valid past date.')
  let session=r?fromRoutine(r):build(num('pastPlan'),db.p,db.h);launch(session);db.active.logDate=d;db.active.manual=true;return rerender()}
  case 'partial':{
- if(!w?.items.some(m=>m.done.length))return
+ if(!w?.items.some(m=>recordSets(m).length))return notice('Log a working set before saving a partial workout')
  w.partial=w.items.some(m=>m.sets!==m.done.length)
- w.items=w.items.filter(m=>m.done.length).map(m=>({...m,sets:m.done.length}));w.index=0
+ w.items=w.items.filter(m=>recordSets(m).length).map(m=>({...m,sets:m.done.length}));w.index=0
  return finish()}
  case 'deleteHistory':return openBox('Delete session?','<p>Delete '+esc(db.h[n].title)+' from '+db.h[n].day+'? This removes its sets and XP from your statistics.</p>'+btn('removeHistory:'+n,'Delete session')+secondary('history:'+n,'Keep session'))
  case 'removeHistory':db.h.splice(n,1);return rerender('Session deleted')
@@ -114,14 +115,20 @@ function gymAction(a,k,j){
  db.h[n].items[i].done.forEach((z,p)=>{z.reps=num('correctRep'+p);if($('correctKg'+p))z.kg=num('correctKg'+p);if($('correctKm'+p))z.km=num('correctKm'+p)})
  return rerender('Set history updated')
  case 'redate':if(!validDate(val('correctDate'))||val('correctDate')>today)return studioError('Choose a valid date.');db.h[n].day=val('correctDate');db.h=timeline(db.h);return rerender('Date updated')
- case 'saveCopy':draft=newRoutine(db.h[n].title);draft.items=db.h[n].items.map(m=>({...targetFor(m.id),sets:Math.min(12,m.sets),target:m.target,kg:m.done.at(-1)?.kg||0}));return editRoutine()
+ case 'saveCopy':{
+  const work=db.h[n].items.filter(m=>recordSets(m).length)
+  if(!work.length)return notice('No working sets to copy')
+  draft=newRoutine(db.h[n].title)
+  draft.items=work.map(m=>({...targetFor(m.id),sets:Math.min(12,recordSets(m).length),target:m.target,kg:recordSets(m).at(-1).kg||0}))
+  return editRoutine()
+ }
  case 'ondate':return openBox(pretty(k),db.h.map((z,idx)=>z.day===k?B('history:'+idx,esc(z.title)+' · '+z.xp+' XP','secondary'):'').join('')||'<p>No workouts logged.</p>')
  case 'data':return dataBox()
  case 'importCsv':return importBox()
  case 'confirmCsv':return confirmCsv()
  case 'csv':return download('Stride-workouts.csv',exportRows(),'text/csv')
  case 'weighCsv':return download('Stride-weight.csv','Date,Weight (kg)\n'+g.weights.map(a=>a.join(',')).join('\n'),'text/csv')
- case 'restoreNow':if(restoreCandidate){let old=db;try{db=restoreCandidate;fuelMode=db.f.pantryOnly?'Pantry only':'Budget';mealQuery='';mealType='All';initGym(db);save();if(!storage)throw Error();go('Today');restoreCandidate=null;notice('Backup restored')}catch{db=old;initGym(db);save();go('Today');notice('Could not restore backup')}}return
+ case 'restoreNow':if(restoreCandidate){let old=db;try{mobile.reset();db=restoreCandidate;fuelMode=db.f.pantryOnly?'Pantry only':'Budget';mealQuery='';mealType='All';initGym(db);save();if(!storage)throw Error();go('Today');restoreCandidate=null;notice('Backup restored')}catch{db=old;initGym(db);save();go('Today');notice('Could not restore backup')}}return
  default:return false
  }
 }

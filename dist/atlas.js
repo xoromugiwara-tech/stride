@@ -33,7 +33,7 @@ function bodyPanel(){
  }
  const modes=['Today','Volume','Load','Gaps'],desc=['Orange shows muscles in this workout','7 days · Peach 1–7 sets · Orange 8+','Recent load · Ivory low, peach medium, orange high','Orange shows areas with no sets in 7 days']
  let k=selectedZone,t=sum[k]
- return '<section class="anatomy"><div class="between"><h2>Muscle map</h2><div class="tools">'+B('maphelp',icon('info'),'','About the map')+B('expandMap',icon('expand'),'','Enlarge muscle map')+'</div></div><div class="seg">'+modes.map(m=>B('map:'+m,m==='Today'?'Session':m,m===muscleView?'on':'')).join('')+'</div>'+anatomyArt(paint)+'<div class="faces">'+['3D','Front','Both','Back'].map(f=>B('aspect:'+f,f,f===aspect?'on':'')).join('')+'</div><div class="insight">'+(k?'<div class="between"><strong>'+k+'</strong>'+B('zone:'+k,icon('close'),'','Clear selection')+'</div><small>'+t.sets+' working sets in 7 days · '+estimatedRest(t)+'</small>'+B('zonebrowse:'+k,'Find exercises '+icon('arrow'),'text'):'<small>'+desc[modes.indexOf(muscleView)]+'</small>')+'</div><div class="zones">'+zones.map(z=>B('zone:'+z,'<i style="background:'+paint(z)+'"></i>'+z+(muscleView==='Volume'?' '+sum[z].sets:''),k===z?'on':'')).join('')+'</div></section>'
+ return '<section class="anatomy"><div class="between"><h2>Muscle map</h2><div class="tools">'+B('maphelp',icon('info'),'','About the map')+B('expandMap',icon('expand'),'','Enlarge muscle map')+'</div></div><div class="seg">'+modes.map(m=>B('map:'+m,m==='Today'?'Session':m,m===muscleView?'on':'')).join('')+'</div>'+anatomyArt(paint)+'<div class="faces">'+['3D','Front','Both','Back'].map(f=>B('aspect:'+f,f,f===aspect?'on':'')).join('')+'</div><div class="insight">'+(k?'<div class="between"><strong>'+(aspect==='3D'&&muscleParts[subMuscle]===k?subMuscle+' · ':'')+k+'</strong>'+B('zone:'+k,icon('close'),'','Clear selection')+'</div><small>'+t.sets+' group working sets in 7 days · '+estimatedRest(t)+'</small>'+B('zonebrowse:'+k,'Find exercises '+icon('arrow'),'text'):'<small>'+desc[modes.indexOf(muscleView)]+'</small>')+'</div><div class="zones">'+zones.map(z=>B('zone:'+z,'<i style="background:'+paint(z)+'"></i>'+z+(muscleView==='Volume'?' '+sum[z].sets:''),k===z?'on':'')).join('')+'</div></section>'
 }
 function updatePlate(){
  if(!document.querySelector)return modal.open?zoomPlate():render()
@@ -51,8 +51,7 @@ function updatePlate(){
  if(active)Array.from((modal.open?modal:app).querySelectorAll('.anatomy button')).find(b=>b.dataset.do===active)?.focus({preventScroll:true})
 }
 function zoomPlate(){
- modal.innerHTML='<div class="between"><b>Training anatomy</b>'+B('close',icon('close'),'square','Close')+'</div>'+bodyPanel()
- if(!modal.open)modal.showModal()
+ panels.show('Training anatomy',bodyPanel(),'panel/Training anatomy',true)
  modal.scrollTop=0;mountSculpt(modal)
 }
 function findMoves(purpose='browse',zone=''){
@@ -70,7 +69,7 @@ function listMoves(){
 }
 function teach(id){
  let x=exercises[id],t=details[id],source=$('lookup')&&modal.open
- openBox(esc(x[0]),demoArt(id)+'<div class="kicker">'+esc(x[1])+' · '+esc(kit[id])+'</div>'+(t?'<small>'+esc(t.difficulty)+' · '+esc(t.primary.join(', '))+'</small><ol>'+t.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>':'<p>'+esc(x[3])+'</p>')+B('guidePin:'+id,gym().pins.includes(id)?'Remove favourite':'Save favourite','text')+secondary('trend:'+id,'View exercise history')+(source?btn('libraryBack','Back to library'):secondary('close','Close')))
+ openBox(esc(x[0]),demoArt(id)+'<div class="kicker">'+esc(x[1])+' · '+esc(kit[id])+'</div>'+(t?'<small>'+esc(t.difficulty)+' · '+esc(t.primary.join(', '))+'</small><ol>'+t.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>':'<p>'+esc(x[3])+'</p>')+B('guidePin:'+id,gym().pins.includes(id)?'Remove favourite':'Save favourite','text')+secondary('trend:'+id,'View exercise history')+(source?btn('libraryBack','Back to library'):secondary('close','Close')),'guide/'+id)
 }
 function newMovement(){
  openBox('New exercise','<label class="field">Exercise name<input id="moveName" maxlength="50" placeholder="Name your exercise"></label>'+select('moveZone','Main muscle',zones,'Chest')+select('moveType','Tracking',[['body','Reps'],['load','Weight and reps'],['time','Time'],['cardio','Cardio time and distance']],'body')+'<label class="field">Form cue<input id="cue" maxlength="160" placeholder="Optional reminder"></label>'+btn('makeMove','Save exercise'))

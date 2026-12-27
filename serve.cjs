@@ -3,6 +3,7 @@ const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.web
 const server=http.createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost')
  const fail=n=>{res.writeHead(n);res.end()}
+ if(['/api/groceries','/api/nutrition','/api/shortlist','/api/coach'].includes(u.pathname))return require('./providers.cjs').route(req,res,u.pathname)
  if(req.method!=='GET')return fail(405)
  if(u.pathname==='/api/stride-prices'){
  const pin=u.searchParams.get('pin')

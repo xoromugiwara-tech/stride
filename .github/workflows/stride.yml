@@ -1,7 +1,7 @@
 name: Stride build
 on:
   push:
-    branches: [main]
+    branches: [main, 'stride/supabase-3-8']
   workflow_dispatch:
 permissions:
   contents: read
@@ -79,7 +79,7 @@ jobs:
           }
           onboarding='Make Stride yours|Training focus|Display name|Training days|Equipment'
           wait_screen android-first-run "$onboarding"
-          adb shell input tap 918 230
+          adb shell input keyevent KEYCODE_BACK
           wait_screen android-dashboard 'Coach|Workout overview|Start workout|Start recovery|Session time|Muscle map|Weekly goal'
           adb shell am force-stop app.stride.training
           adb shell svc wifi disable

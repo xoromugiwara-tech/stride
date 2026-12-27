@@ -1,13 +1,13 @@
 {
   "name": "stride-training",
-  "version": "2.0.0",
+  "version": "3.8.0",
   "private": true,
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "start": "node serve.cjs",
-    "test": "node test.cjs",
+    "test": "node test.cjs && node providers-test.cjs && node account-test.mjs",
     "pack": "node pack.cjs"
   }
 }

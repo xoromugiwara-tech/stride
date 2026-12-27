@@ -9,9 +9,33 @@ let context={console,document:{getElementById:element,addEventListener:(key,cb)=
 click:code=>handlers.click({target:{closest:()=>({dataset:{do:code}})}})}
 function load(){
  handlers={};let ctx=vm.createContext({...context})
- if(process.argv[2]){const packed=fs.readFileSync(process.argv[2],'utf8');const scripts=packed.split('<script>').slice(1).map(s=>s.split('</script>')[0]);assert.equal(scripts.length,17);for(let s of scripts)vm.runInContext(s,ctx)} else for(let n of ['food','model','basket','menus','catalog','gym','sculpt','atlas','studio','journal','actions','importer','cloud','kitchen','coaching','movement','app'])vm.runInContext(fs.readFileSync('dist/'+n+'.js','utf8'),ctx)
+ if(process.argv[2]){const packed=fs.readFileSync(process.argv[2],'utf8');const scripts=packed.split('<script>').slice(1).map(s=>s.split('</script>')[0]);assert.equal(scripts.length,22);for(let s of scripts)vm.runInContext(s,ctx)} else for(let n of ['food','model','basket','menus','catalog','gym','sculpt','atlas','studio','journal','actions','importer','cloud','kitchen','coaching','movement','diary','pulse','mobile','progression','navigation','app'])vm.runInContext(fs.readFileSync('dist/'+n+'.js','utf8'),ctx)
  return code=>vm.runInContext(code,ctx)
 }
+
+// A reload must preserve valid records and isolate damage from subsequent autosaves.
+{
+ const original={...cache},restore=()=>{for(const k of Object.keys(cache))delete cache[k];Object.assign(cache,original)}
+ try{
+  for(const raw of ['{bad JSON','{"p":{}}']){
+   restore();delete cache['stride.recovery'];cache['stride.v1']=raw
+   const boot=load()
+   boot("assert.ok(app.innerHTML.includes('Export unreadable save'));save()")
+   assert.equal(cache['stride.recovery'],raw)
+   assert.deepEqual(JSON.parse(cache['stride.v1']).h,[])
+  }
+  cache['stride.v1']='second damaged copy';cache['stride.recovery']='original bytes'
+  load()("assert.ok(writeBlocked);save();assert.ok(!storage)")
+  assert.equal(cache['stride.v1'],'second damaged copy')
+  assert.equal(cache['stride.recovery'],'original bytes')
+  delete cache['stride.recovery'];delete cache['stride.v1']
+  load()("db.p.name='Sample';initGym(db);save()")
+  load()("assert.equal(db.p.name,'Sample');assert.equal(rescueRaw,null)")
+ }finally{restore()}
+ console.log('Offline recovery passed for damaged, repeated and valid storage')
+}
+for(const file of ['Barlow.ttf','pace.css','sprint.webp','meal.webp'])assert.ok(sw.includes('./'+file))
+
 let run=load()
 run(`
 assert.match(app.innerHTML,/Workout overview/)
@@ -103,6 +127,44 @@ run(fs.readFileSync('priority-tests.js','utf8'))
 run(fs.readFileSync('spatial-tests.js','utf8'))
 console.log('Passed workout, saved session, history, progression, pantry, store, serving, recipe and dietary checks')
 
+load()(fs.readFileSync('diary-tests.js','utf8'))
+load()(fs.readFileSync('pulse-tests.js','utf8'))
+load()(fs.readFileSync('training-tests.js','utf8'))
+load()(fs.readFileSync('nutrition-tests.js','utf8'))
+load()(fs.readFileSync('mobile-tests.js','utf8'))
+load()(fs.readFileSync('coach-tests.js','utf8'))
+load()(fs.readFileSync('progression-tests.js','utf8'))
+load()(fs.readFileSync('audit-tests.js','utf8'))
+async function checkLocalAI(){
+ const run=load()
+ await run(`(async()=>{
+ db=defaults();initGym(db);go('Today')
+ pulse.handle('menu');$('allCap').value='2000'
+ await pulse.handle('smart');assert.match($('planStatus').textContent,/unavailable/)
+ globalThis.LanguageModel={availability:async()=>'available',create:async()=>({prompt:async()=>JSON.stringify([1,4,7,9999]),destroy(){}})}
+ await pulse.handle('smart');assert.equal(db.pulse.menu.ids.length,4);assert.ok(db.pulse.menu.ids.every(i=>i<210))
+ const before=JSON.stringify(db.pulse.menu)
+ LanguageModel.create=async()=>({prompt:async()=>'invalid'})
+ await pulse.handle('smart');assert.equal(JSON.stringify(db.pulse.menu),before)
+   mobile.handle('chat')
+   $('askStride').value='Summarize my log'
+   LanguageModel.availability=async()=>'unavailable'
+   await mobile.handle('model');assert.match(modal.innerHTML,/No usable local model/)
+   mobile.reset();LanguageModel.availability=async()=>'available'
+   LanguageModel.create=async()=>({prompt:async()=>JSON.stringify({topic:'review'})})
+   await mobile.handle('model');assert.match(modal.innerHTML,/coachWeek/)
+   mobile.reset();$('askStride').value='Exclude peanuts'
+   LanguageModel.create=async()=>({prompt:async()=>JSON.stringify({topic:'apply'})})
+   await mobile.handle('model');assert.match(modal.innerHTML,/No usable local model/)
+   assert.equal(db.f.exclude.length,0);assert.ok(!modal.innerHTML.includes('mobile:apply'))
+   mobile.reset();LanguageModel.create=async()=>({prompt:async()=>JSON.stringify({topic:'workout'})})
+   const inFlight=mobile.handle('model');await mobile.handle('stop');await inFlight
+   assert.ok(!modal.innerHTML.includes('class="askReply"'))
+
+ })()`)
+ console.log('Simulated on-device model passed for missing, available and invalid responses')
+}
+// Run in sequence because the simulated screens share elements.
 async function checkCloud(){
  let remote=null
  const ctx=vm.createContext({...context,AbortSignal,fetch:async(url,options)=>{
@@ -116,11 +178,11 @@ async function checkCloud(){
  remote={payload:JSON.parse(options.body).payload,revision:'r1',updated_at:new Date().toISOString()}
  return reply([remote])
  }})
- for(const name of ['food','model','basket','menus','catalog','gym','sculpt','atlas','studio','journal','actions','importer','cloud','kitchen','coaching','movement','app'])vm.runInContext(fs.readFileSync('dist/'+name+'.js','utf8'),ctx)
+ for(const name of ['food','model','basket','menus','catalog','gym','sculpt','atlas','studio','journal','actions','importer','cloud','kitchen','coaching','movement','diary','pulse','mobile','progression','navigation','app'])vm.runInContext(fs.readFileSync('dist/'+name+'.js','utf8'),ctx)
  await vm.runInContext(`(async()=>{
  db=defaults();initGym(db);db.p.name='Original'
  cloudBox();$('cloudEmail').value='test@example.invalid';$('cloudPassword').value='only a mock password'
- await cloudAction('login');assert.equal(cloudCopy,false)
+ await cloudAction('login');assert.ok(cloudCopy);assert.ok(syncBase)
  await cloudAction('push');assert.equal(cloudCopy.payload.p.name,'Original')
  db.p.name='Different';await cloudAction('pull');assert.equal(db.p.name,'Original')
  await cloudAction('refresh')
@@ -130,10 +192,10 @@ async function checkCloud(){
  db.p.name='Local';await cloudAction('push');assert.equal(cloudCopy,null)
  await cloudAction('refresh');assert.equal(cloudCopy.payload.p.name,'Original')
  await cloudAction('push');assert.equal(cloudCopy.payload.p.name,'Local')
- closeBox();syncToggle();assert.ok(syncBase);db.p.name='Auto';await syncTick();assert.equal(cloudCopy.payload.p.name,'Local');closeBox();await syncTick();assert.equal(cloudCopy.payload.p.name,'Auto');await cloudAction('logout');assert.equal(cloudSession,null);assert.equal(cloudCopy,null)
+ closeBox();assert.ok(syncBase);syncToggle();assert.equal(syncBase,null);db.p.name='Auto';await syncTick();assert.equal(cloudCopy.payload.p.name,'Local');db.p.name='Local';closeBox();syncToggle();assert.ok(syncBase);closeBox();db.p.name='Auto';await syncTick();assert.equal(cloudCopy.payload.p.name,'Auto');document.hidden=true;db.p.name='Away';await syncTick(true);assert.equal(cloudCopy.payload.p.name,'Away');document.hidden=false;navigator.onLine=false;db.p.name='Queued';await syncTick();assert.equal(cloudCopy.payload.p.name,'Away');navigator.onLine=true;await syncTick();assert.equal(cloudCopy.payload.p.name,'Queued');reviewCloud();assert.match(modal.innerHTML,/Compare changes/);closeBox();await cloudAction('logout');assert.equal(cloudSession,null);assert.equal(cloudCopy,null)
  })()`,ctx)
  assert.ok(!JSON.stringify(cache).includes('session-test'))
  console.log('Mock login, cloud save, restore, stale revision, update and sign-out passed')
 }
-checkCloud().catch(e=>{console.error(e);process.exitCode=1})
+checkLocalAI().then(checkCloud).catch(e=>{console.error(e);process.exitCode=1})
 

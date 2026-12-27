@@ -1,0 +1,47 @@
+{
+ db=defaults();initGym(db)
+ click('shop:open');$('shopStore').value='Instamart';$('shopQty').value='40';$('shopPrice').value='10';click('shop:manual')
+ const quote=compareShop.quote(db.f,[1,1])[0]
+ assert.equal(quote.lines.find(l=>l.item.key==='oats').n,3)
+ assert.equal(quote.lines.find(l=>l.item.key==='oats').cents,3000)
+ $('shopStore').value='Blinkit';$('shopQty').value='100';$('shopPrice').value='28';click('shop:manual')
+ assert.equal(compareShop.quote(db.f,[1,1])[0].lines.find(l=>l.item.key==='oats').o.store,'Blinkit')
+ click('shop:clear');assert.equal(compareShop.quote(db.f,[1,1]).length,2)
+ const history=[8,8,5,5,5,5].map((reps,i)=>({day:moveDay(today,-i),items:[{id:'push',sets:1,target:8,done:[{reps,kg:0}]}]}))
+ assert.equal(adaptTarget({id:'push',target:8},history).target,8)
+ assert.equal(adaptTarget({id:'push',target:8},history.slice(0,2)).target,9)
+ history[0].recoveryAdjusted=true;assert.equal(adaptTarget({id:'push',target:8},history.slice(0,2)).target,8)
+ const text=diary.parse('I had 2 eggs, 1 cup rice and 150 g curd')
+ assert.equal(text.map(e=>e.q).join(','),'2,158,150')
+ assert.equal(diary.parse('1/2 cup rice')[0].q,79);assert.equal(diary.parse('half a cup rice')[0].q,79)
+ assert.throws(()=>diary.parse('2 eggs and noodles'))
+ assert.throws(()=>diary.parse('2 cups eggs'))
+ assert.throws(()=>diary.parse('0 salt'))
+ assert.equal(diary.parse('1 aloo paratha')[0].food.v[0],170+87*.65+884*.05)
+ const label=diary.off({product:{product_name:'Food',nutrition_data_per:'100g',nutriments:{'energy-kcal_100g':120,proteins_100g:12,carbohydrates_100g:13,fat_100g:2,sodium_100g:.25}}})
+ assert.equal(label[0].v[8],250);assert.equal(label[0].v[6],null)
+ assert.equal(diary.usda({foods:[{description:'Test',fdcId:1,dataType:'Foundation',foodNutrients:[1008,1003,1005,1004].map((nutrientId,i)=>({nutrientId,value:i+1,unitName:i?'G':'KCAL'}))}]})[0].v[0],1)
+ click('pulse:check');$('slHours').value='5';$('slSore').value='Mild';$('slEnergy').value='Low';$('slAge').value='Under 18 or unspecified';click('pulse:save')
+ assert.equal(pulse.status(today),'Light session')
+ const w=pulse.adjust({id:2,title:'Day',items:[{sets:3,target:10}]},today)
+ assert.equal(w.items[0].sets,2);assert.equal(w.items[0].target,8)
+ assert.equal(pulse.adjust(w,moveDay(today,1)),w)
+ db.pulse.days[today].sore='Pain';assert.equal(planFor(today).id,4);assert.equal(readBackup(JSON.stringify(db)).pulse.days[today].sleep,5)
+ click('diary:today');click('diary:targets');assert.ok(!modal.innerHTML.includes('id="tg0"'))
+ assert.equal(pulse.draft(1,0),null)
+ for(const diet of ['Vegetarian','Vegan','Includes eggs']){
+  db.f.diet=diet;db.f.exclude=['paneer']
+  for(let days of [1,7]){
+   const p=pulse.draft(days,200000)
+   assert.equal(p.ids.length,4*days)
+   assert.ok(weekCost(p.ids)<=p.cap)
+   const allow=new Set(mealOptions(db.f,foods).map(x=>x.idx))
+   assert.ok(p.ids.every(i=>allow.has(i)))
+   db.pulse.menu=p;assert.ok(readBackup(JSON.stringify(db)).pulse.menu)
+  }
+ }
+ db.f.pantryOnly=true;assert.equal(pulse.draft(1,1000000),null)
+ db.f.have=Object.fromEntries(foods.map(x=>[x.key,5000]))
+ const free=pulse.draft(7,0);assert.equal(weekCost(free.ids),0)
+ console.log('Pulse passed: US and barcode fixtures, quick log, youth mode, fatigue, pain, 3 diets, exclusions, shared packs, zero-budget pantry and restore')
+}

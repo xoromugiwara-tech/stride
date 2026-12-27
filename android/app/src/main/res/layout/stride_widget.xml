@@ -1,0 +1,5 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="horizontal" android:background="#141414" android:padding="6dp" android:layout_width="match_parent" android:layout_height="match_parent">
+ <TextView android:id="@+id/stride_today" android:text="Today" android:layout_width="0dp" android:layout_weight="1" android:gravity="center" android:layout_height="match_parent" android:textColor="#FF7B29" android:textStyle="bold" android:textSize="14sp"/>
+ <TextView android:id="@+id/stride_diary" android:text="Diary" android:layout_width="0dp" android:layout_weight="1" android:gravity="center" android:layout_height="match_parent" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="14sp"/>
+ <TextView android:id="@+id/stride_check" android:text="Check in" android:layout_width="0dp" android:layout_weight="1" android:gravity="center" android:layout_height="match_parent" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="14sp"/>
+</LinearLayout>

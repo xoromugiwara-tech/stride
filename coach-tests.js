@@ -1,0 +1,47 @@
+{
+ db=defaults();initGym(db);go('Today')
+ const ask=q=>{$('askStride').value=q;click('mobile:send')}
+ const preview=()=>assert.ok(modal.innerHTML.includes('mobile:apply'),modal.innerHTML.slice(-750))
+ const commit=()=>{preview();click('mobile:apply');assert.ok(modal.innerHTML.includes('mobile:undo'))}
+ click('mobile:chat')
+ ask('Use 20 minute workouts');assert.equal(db.p.minutes,undefined);commit()
+ assert.equal(db.p.minutes,20);click('mobile:undo');assert.equal(db.p.minutes,undefined)
+ ask('Avoid push-ups');commit();assert.deepEqual([...db.p.avoid].join(),'push')
+ db.p.days=[0,1,2,3,4,5,6]
+ for(let i=0;i<8;i++)assert.ok(!planFor(moveDay(today,i)).items.some(x=>x.id==='push'))
+ assert.equal(readBackup(JSON.stringify(db)).p.avoid[0],'push')
+ assert.throws(()=>readBackup(JSON.stringify({...db,p:{...db.p,avoid:['not-real']}})))
+ ask('Make today’s workout easier');commit();assert.equal(db.p.lightDay,today);assert.ok(planFor(today).recoveryAdjusted)
+ click('mobile:undo');assert.equal(db.p.lightDay,undefined)
+ ask('Allow push-ups');commit();assert.equal(db.p.avoid.length,0)
+ ask('Exclude peanuts');preview();click('mobile:cancel');assert.equal(db.f.exclude.length,0)
+ ask('Exclude peanuts');commit();assert.ok(db.f.exclude.includes('peanuts'))
+ ask('Plan 7 days for ₹2500');commit()
+ const m=db.pulse.menu
+ assert.equal(m.ids.length,28);assert.equal(m.cap,250000)
+ assert.ok(m.ids.every(id=>!recipes[id][2].peanuts))
+ ask('Why lunch?');assert.ok(modal.innerHTML.includes(esc(recipes[m.ids[1]][0])))
+ ask('swap it');commit()
+ assert.notEqual(m.ids[1],db.pulse.menu.ids[1])
+ assert.equal(m.ids.filter((v,i)=>db.pulse.menu.ids[i]!==v).length,1)
+ click('mobile:undo');assert.equal(db.pulse.menu.ids.join(),m.ids.join())
+ ask("Swap tomorrow's dinner");commit();assert.notEqual(m.ids[6],db.pulse.menu.ids[6])
+ ask('Use 15 minute workouts');preview();db.f.budget++;click('mobile:apply');assert.equal(db.p.minutes,undefined)
+ ask('No peanuts');assert.ok(!modal.innerHTML.includes('mobile:apply'))
+ ask('Avoid squats because my knee hurts');assert.ok(!modal.innerHTML.includes('mobile:apply'))
+ assert.equal(mobile.answer('I have pain, plan 7 days for ₹2400').topic,'safety')
+ assert.equal(mobile.answer('Why this workout?').topic,'train')
+ assert.equal(mobile.answer('My preferences').topic,'memory')
+ assert.equal(mobile.answer('Use 15 minute workouts','workout').preview,undefined)
+ assert.ok(!mobile.answer('Plan 3 days for ₹2300').preview)
+ mobile.reset();db=defaults();initGym(db)
+ const row=d=>({day:moveDay(today,d),id:0,seconds:120,items:[{id:'push',done:[{type:'Warm-up'},{type:'Work'}]}]})
+ db.h=[row(0),row(-6),row(-7),row(-14),{...row(-2),id:4},{...row(-3),partial:true}]
+ db.meals=[{idx:1,day:today},{idx:1,day:today},{idx:2,day:moveDay(today,-3)}]
+ const w=mobile.week(today)
+ assert.equal(w.sets,3);assert.equal(w.days,3);assert.equal(w.partial,1);assert.equal(w.logged,2);assert.ok(w.protein>0)
+ assert.equal(mobile.answer('last week').review.sets,1)
+ assert.equal(mobile.answer('Weekly review').review.sets,3)
+ mobile.reset();assert.equal(mobile.answer('swap it').preview,undefined)
+ console.log('Coach passed: preferences, exclusions, restore, confirmed edits, protected previews, contextual swaps, dated reviews, safety and undo')
+}
