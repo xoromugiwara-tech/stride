@@ -117,7 +117,7 @@ const journey=(()=>{
  }
  function hub(){
   const s=summarize()
-  return '<section class="jrHub">'+button('0',banner(s),'jrOpen','Open quests and achievements')+nav(-1)+'<div class="jrHubFoot">'+s.complete+'/3 today · '+s.earned.length+' badges · '+s.stats.reduce((a,x)=>a+x.nodes.filter(Boolean).length,0)+'/25 skills</div></section>'
+  return '<section class="jrHub">'+button('0',banner(s),'jrOpen','Open quests and achievements')+nav(-1)+'<div class="jrHubFoot">'+s.complete+'/3 today · '+s.earned.length+' badge'+(s.earned.length===1?'':'s')+' · '+s.stats.reduce((a,x)=>a+x.nodes.filter(Boolean).length,0)+'/25 skills</div></section>'
  }
  function nav(current){return '<div class="jrTabs">'+tabs.map((name,i)=>button(i,name,'jrTab '+(current===i?'on':''))).join('')+'</div>'}
  function questPanel(s){

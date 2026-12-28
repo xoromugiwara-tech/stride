@@ -15,13 +15,32 @@ function gymAction(a,k,j){
   if(selectedZone&&aspect==='Front'&&!frontPlate[k]&&backPlate[k])aspect='Back'
   else if(selectedZone&&aspect==='Back'&&!backPlate[k]&&frontPlate[k])aspect='Front'
   return updatePlate()
- case 'maphelp':return openBox('Reading the map','<p>Session highlights the workout you are viewing. Select a region or a muscle name to isolate it. Select it again to clear. Volume counts working sets over seven days by primary muscle. Gaps highlights areas with no working sets in that period.</p><p>Load is a training log estimate. Each set adds a fraction based on effort, falling by half every two days. Orange indicates high recent load, peach moderate, mint light and grey no history.</p><small>This is not a measurement of physical recovery. Choose any region to see related exercises.</small>')
+ case 'maphelp':return openBox('Reading the map','<p>Session highlights the workout you are viewing. Select a region or a muscle name to isolate it. Select it again to clear. Volume counts working sets over seven days by primary muscle. Gaps highlights areas with no working sets in that period.</p><p>Load is a training log estimate. Each set adds a fraction based on effort, falling by half every two days. Orange indicates high recent load, peach moderate, ivory light and grey no history.</p><small>This is not a measurement of physical recovery. Choose any region to see related exercises.</small>')
  case 'zonebrowse':return findMoves('browse',k)
  case 'library':return findMoves()
- case 'libraryBack':return findMoves(picker,filterZone)
+ case 'libraryBack':return panels.back()
  case 'moreMoves':searchLimit+=25;return listMoves()
- case 'favorites':$('lookup').value=val('lookup')==='★'?'':'★';$('area').value=$('gear').value='All';return listMoves()
- case 'pin':case 'guidePin':g.pins=g.pins.includes(k)?g.pins.filter(v=>v!==k):[...g.pins,k];save();if(a==='pin')return listMoves();return teach(k)
+ case 'clearMoves':$('lookup').value='';$('area').value=$('gear').value='All';if($('lookup').dataset)delete $('lookup').dataset.pins;searchLimit=18;listMoves();return $('lookup').focus?.()
+ case 'favorites':{
+  const search=$('lookup')
+  if(search.dataset)search.dataset.pins=search.dataset.pins==='1'?'0':'1'
+  searchLimit=18;return listMoves()
+ }
+ case 'pin':case 'guidePin':{
+  g.pins=g.pins.includes(k)?g.pins.filter(v=>v!==k):[...g.pins,k];save()
+  if(a==='pin'){listMoves();return}
+  const control=modal.querySelector?.('[data-do^="guidePin:"]')
+  if(control){control.textContent=g.pins.includes(k)?'Remove favourite':'Save favourite';control.setAttribute('aria-pressed',String(g.pins.includes(k)))}
+  return
+ }
+ case 'addFromGuide':{
+  if(!w||!exercises[k]||w.items.some(m=>m.id===k))return
+  w.items.push({...targetFor(k),done:[],kg:previous(k)?.done.at(-1)?.kg||0})
+  save();render()
+  const ctl=modal.querySelector?.('[data-do^="addFromGuide:"]')
+  if(ctl){ctl.textContent='Added to current workout';ctl.disabled=true}
+  return
+ }
  case 'cue':return cue(k,+j)
  case 'guide':return teach(k)
  case 'newmove':return newMovement()
@@ -84,8 +103,10 @@ function gymAction(a,k,j){
  if(a==='swap'&&w.items[w.index].done.length)return openBox('Swap exercise','<p>Undo the current exercise’s recorded sets before swapping, or add a new exercise to keep them.</p>'+btn('addmove','Add exercise'))
  findMoves(a)
  if(a==='swap')$('matches').insertAdjacentHTML('beforebegin','<label class="flex"><input id="permanent" type="checkbox">Remember swap for standard workouts</label>');return}
+ case 'changeSet':return editActiveSet(w,n)
+ case 'changeSetSave':return saveActiveSet(w,n,i)
  case 'log':return logStudioSet(w,w.items[w.index])
- case 'extend':w.rest+=15;save();return ticks()
+ case 'extend':if(w.rest>secs(w)){w.breakLength=(w.breakLength||w.rest-secs(w))+15;w.rest+=15;save()}return ticks()
  case 'swapsClear':db.p.swaps={};return rerender('Remembered swaps cleared')
  case 'sessionOpts':{
  let m=w.items[w.index];return openBox('Session options',field('restSet','Rest for this exercise · seconds',m.rest??g.rest,0,900)+'<label class="field">Note<input id="sessionNote" maxlength="180" value="'+esc(m.note||'')+'"></label><label class="field">Training date<input id="sessionDate" type="date" value="'+(w.logDate||today)+'" max="'+today+'"></label>'+btn('applyOpts','Apply')+secondary('plates','Plate calculator'))}
@@ -98,13 +119,19 @@ function gymAction(a,k,j){
  g.plates=sizes.join(', ');g.bar=num('barKg');save()
  let p=plateSplit(num('totalKg'),g.bar,sizes)
  $('plateResult').innerHTML=p?'<div class="mutebox"><h3>'+p.total+' kg total</h3><p>'+(p.plates.length?p.plates.join(' + ')+' kg on each side':'Bar only')+'</p>'+(p.total!==num('totalKg')?'<small>Closest available load below target.</small>':'')+'</div>':'Target is lighter than the bar.';return}
+ case 'allTrends':return openRecords()
  case 'trend':return exerciseTrend(k)
  case 'measure':return exerciseTrend(k,(cardioIDs.has(k)?['Seconds','Distance']:exercises[k][4]?['Seconds']:['Reps','Weight','Volume','Est. 1RM'])[i])
  case 'weigh':return weigh()
  case 'saveWeight':{
  let d=val('weighDate');if(!validDate(d)||d>today||!valid('weighKg'))return studioError('Check the date and weight.')
  g.weights=g.weights.filter(row=>row[0]!==d);g.weights.push([d,num('weighKg')]);return rerender('Weight saved')}
- case 'removeWeight':g.weights.splice(n,1);save();render();return weigh()
+ case 'pickWeight':if(g.weights[n]){ $('weighDate').value=g.weights[n][0];weightDayChanged();$('weighKg').focus();$('weighKg').select?.() }return
+ case 'removeWeight':{
+  const row=g.weights[n];if(!row)return
+  return openBox('Remove entry?','<p>'+row[1]+' kg · '+row[0]+'</p>'+secondary('close','Keep entry')+B('confirmWeight:'+n,'Remove entry','text'))
+ }
+ case 'confirmWeight':if(g.weights[n]){g.weights.splice(n,1);save();render()}return weigh()
  case 'manual':if(w)return notice('Finish or discard the active workout first.');return openBox('Log a past workout','<label class="field">Workout date<input type="date" id="pastDay" value="'+today+'" max="'+today+'"></label>'+select('pastPlan','Session',[...plans.map((r,i)=>[i,r[0]+' '+r[1]]),...g.routines.map(r=>[r.key,esc(r.title)])],0)+'<small>Enter your sets from that session and finish to add it to history.</small>'+btn('pastStart','Enter sets'))
  case 'pastStart':{
  let d=val('pastDay'),r=routine(val('pastPlan'));if(!validDate(d)||d>today)return studioError('Choose a valid past date.')
@@ -129,13 +156,17 @@ function gymAction(a,k,j){
   draft.items=work.map(m=>({...targetFor(m.id),sets:Math.min(12,recordSets(m).length),target:m.target,kg:recordSets(m).at(-1).kg||0}))
   return editRoutine()
  }
+ case 'yearGrid':return openBox('Year in sets',yearPanel())
+ case 'browseMonth':return turnCalendar(k)
+ case 'resetHistory':if($('historyFilter')){$('historyFilter').value='';$('historyFilter').focus()}return updateHistory('')
+ case 'moreHistory':return updateHistory()
  case 'ondate':return openBox(pretty(k),db.h.map((z,idx)=>z.day===k?B('history:'+idx,esc(z.title)+' · '+z.xp+' XP','secondary'):'').join('')||'<p>No workouts logged.</p>')
  case 'data':return dataBox()
  case 'importCsv':return importBox()
  case 'confirmCsv':return confirmCsv()
  case 'csv':return download('Stride-workouts.csv',exportRows(),'text/csv')
  case 'weighCsv':return download('Stride-weight.csv','Date,Weight (kg)\n'+g.weights.map(a=>a.join(',')).join('\n'),'text/csv')
- case 'restoreNow':if(restoreCandidate){let old=db;try{mobile.reset();db=restoreCandidate;fuelMode=db.f.pantryOnly?'Pantry only':'Budget';mealQuery='';mealType='All';initGym(db);save();if(!storage)throw Error();go('Today');restoreCandidate=null;notice('Backup restored')}catch{db=old;initGym(db);save();go('Today');notice('Could not restore backup')}}return
+ case 'restoreNow':if(restoreCandidate){let old=db;try{mobile.reset();db=restoreCandidate;fuelMode=db.f.pantryOnly?'Pantry only':'Budget';mealQuery='';mealType='All';cookFilter='Any time';resultLimit=12;diary.clearDrinkUndo();initGym(db);save();if(!storage)throw Error();go('Today');restoreCandidate=null;notice('Backup restored')}catch{db=old;initGym(db);save();go('Today');notice('Could not restore backup')}}return
  default:return false
  }
 }

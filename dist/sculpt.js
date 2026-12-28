@@ -166,6 +166,7 @@ function sculptMesh(kind,quick=false){
 }
 
 function drawSculpt(kind,W,H,yaw,pitch,colors,out){
+ if(['Bottle','Medal','Plate','Watch'].includes(kind))return renderEquipment(kind,W,H,out)
  if(kind==='Body')return lightFigure(W,H,yaw,pitch,colors,out,false)
  if(kind==='Today'||kind==='Training')return drawWeight(W,H,out)
  const {v,t}=sculptMesh(kind),q=new Float32Array(v.length),ids=new Uint8Array(W*H),zbuf=new Float32Array(W*H).fill(-999)
@@ -240,7 +241,8 @@ function mountSculpt(parent){
  }
  }
  el.redraw()
- if(kind==='Today')mountAtmosphere(el.previousElementSibling)
+ if(kind==='Watch'&&db.active)paintWatch(el,secs(db.active))
+ if(kind==='Today'){mountAtmosphere(el.previousElementSibling);mountWeightMotion(el)}
  if(!body)continue
  el.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();orbitModel(e.key==='ArrowLeft'?'left':'right')}}
  el.onpointerdown=e=>{if(!e.isPrimary||e.button)return;el.setPointerCapture(e.pointerId);start={x:e.clientX,y:e.clientY,a:spinAngle,b:spinTilt,moved:false}}
@@ -268,9 +270,9 @@ function mountSculpt(parent){
 
 // Revolve a bevelled weight profile, then shade the visible surface in object space.
 // U is distance along the shaft. V and Q span its circular cross section.
-function drawWeight(W,H,out){
+function drawWeight(W,H,out,turn=0){
  const ids=new Uint8Array(W*H),depth=new Float32Array(W*H).fill(-999)
- const co=.86,si=Math.sqrt(1-co*co),tilt=.56,span=Math.sqrt(1-tilt*tilt)
+ const co=.86-turn*.063,si=Math.sqrt(1-co*co),tilt=.56+turn*.18,span=Math.sqrt(1-tilt*tilt)
  const scale=Math.min(W,H)/118,segments=Math.min(224,Math.max(72,Math.round(W*.24)))
  const steps=[
  [0,4.4,2],[13,4.4,2],[13.4,4.3,1],[14.1,4.3,1],[14.5,4.7,1],[15.2,4.7,1],[15.25,6.8,1],[15.6,7.2,1],[17,7.2,3],[17.4,8.1,1],[18,8.3,0],
@@ -398,17 +400,54 @@ function makeFascia(){
 // ACES fitted curve, followed by display encoding.
 function film(c){c=Math.max(0,c);return 255*Math.pow(Math.min(1,(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14)),1/2.2)}
 function probe(x,y,z){return (Math.min(127,Math.floor(64+40.74366*Math.asin(Math.max(-1,Math.min(1,y))))) *256+((128+Math.atan2(x,z)*40.74366)&255))*3}
+// One pose at a time. Keep the light response of visible fragments so changing
+// the highlighted muscle doesn't require another mesh pass or environment lookup.
+let litPose=null
+function tintFigure(pose,palette,out){
+ const {ids,depth,fragments,coeff,image,linear,spread}=pose
+ const changed=palette.map((color,g)=>color!==pose.palette?.[g])
+ const tint=palette.map(c=>(c>>16)-(c&255)>20?[0,1,2].map(m=>((c>>(16-8*m)&255)/255)**2.2*(m===1?.81:1.2)):null)
+ for(let t=0;t<fragments.length;t++){
+  const i=fragments[t],g=ids[i]
+  if(!changed[g])continue
+  const col=tint[g],base=t*9
+  for(let m=0;m<3;m++){
+   const p=base+3*m
+   linear[3*i+m]=col?coeff[p]+col[m]*coeff[p+1]:coeff[p+2]
+  }
+ }
+ for(let t=0;t<fragments.length;t++){
+  const i=fragments[t],g=ids[i]
+  if(!changed[g])continue
+  let red=0,green=0,blue=0,n=0
+  if(g)for(let j=0;j<spread.length;j++){
+   const p=i+spread[j]
+   if(ids[p]!==g||Math.abs(depth[p]-depth[i])>=2.3)continue
+   red+=linear[3*p];green+=linear[3*p+1];blue+=linear[3*p+2];n++
+  }
+  const r=linear[3*i],v=linear[3*i+1],b=linear[3*i+2]
+  image[i*4]=film(n?r+(red/n-r)*.31:r)
+  image[i*4+1]=film(n?v+(green/n-v)*.17:v)
+  image[i*4+2]=film(n?b+(blue/n-b)*.075:b)
+  image[i*4+3]=255
+ }
+ pose.palette=palette
+ out.set(image)
+ return ids
+}
 function lightFigure(W,H,yaw,pitch,colors,out,portrait){
  const quick=H===368&&!portrait
+ const palette=sculptNames.map(k=>parseInt((colors[k]||colors[muscleParts[k]]||'#9b9da0').slice(1),16))
+ const poseKey=JSON.stringify([W,H,yaw,pitch,bodyFrame])
+ if(!quick&&!portrait&&litPose?.key===poseKey)return tintFigure(litPose,palette,out)
  const mesh=sculptMesh('Body',quick),{v,t}=mesh,n=v.length/7
  const ids=new Uint8Array(W*H),depth=new Float32Array(W*H).fill(-999)
  const q=new Float32Array(n*6),hdr=studioMaps.env??=makeStudio(),maps=studioMaps.surface??=makeFascia()
  const centre=portrait?36:bodyFrame==='upper'?50:bodyFrame==='lower'?135:93
  const scale=portrait?Math.min(W/78,H/80):bodyFrame==='full'?Math.min(W/105,H/193):Math.min(W/74,H/107)
  const ca=Math.cos(yaw),sa=Math.sin(yaw),cb=Math.cos(pitch),sb=Math.sin(pitch)
- const palette=sculptNames.map(k=>parseInt((colors[k]||colors[muscleParts[k]]||'#9b9da0').slice(1),16))
  const direction=sculptNames.map(k=>['Upper chest','Chest','Serratus anterior','Trapezius','Lats','Glutes','Gluteus medius','Obliques'].includes(k))
- const surface=new Float32Array(W*H*3),uv=new Float32Array(W*H*2)
+ const surface=new Float32Array(W*H*3),uv=quick?null:new Float32Array(W*H*2)
  for(let k=0;k<n;k++){
   const i=k*7,j=k*6,group=v[i+6]
   let x=v[i],y=v[i+1],z=v[i+2],nx=v[i+3],ny=v[i+4],nz=v[i+5]
@@ -453,15 +492,11 @@ function lightFigure(W,H,yaw,pitch,colors,out,portrait){
    uv[2*l+1]=horizontal?ax:ay
   }
  }
- const taps=[]
- for(const r of [.63,1.43,2.97])for(let k=0;k<8;k++){
-  const x=Math.round(Math.cos(.7854*k+r)*scale*r),y=Math.round(Math.sin(.7854*k+r)*scale*r)
-  taps.push([x+W*y,1/(r+.1)])
- }
- const linear=new Float32Array(surface.length)
- for(let i=0;i<ids.length;i++)if(depth[i]>-900){
-  const g=ids[i],l=3*i,c=palette[g],accent=(c>>16)-(c&255)>20
-  if(quick){
+ // The fast pass already writes sRGB values. Don't send it through the
+ // full quality diffusion pass, whose empty light buffer would erase them.
+ if(quick){
+  for(let i=0;i<ids.length;i++)if(depth[i]>-900){
+   const c=palette[ids[i]],l=3*i
    const x=surface[l],y=surface[l+1],z=surface[l+2]
    const light=.42+.68*Math.max(0,-.5*x-.68*y+.56*z)
    const shine=Math.max(0,-.33*x-.51*y+.79*z)**12*88
@@ -469,8 +504,22 @@ function lightFigure(W,H,yaw,pitch,colors,out,portrait){
    out[i*4]=(c>>16)*light+shine+rim
    out[i*4+1]=(c>>8&255)*light+shine+rim*.35
    out[i*4+2]=(c&255)*light+shine+rim*.07
-   out[i*4+3]=255;continue
+   out[i*4+3]=255
   }
+  return ids
+ }
+ const taps=[]
+ for(const r of [.63,1.43,2.97])for(let k=0;k<8;k++){
+  const x=Math.round(Math.cos(.7854*k+r)*scale*r),y=Math.round(Math.sin(.7854*k+r)*scale*r)
+  taps.push([x+W*y,1/(r+.1)])
+ }
+ const linear=new Float32Array(surface.length)
+ let count=0
+ if(!portrait)for(let i=0;i<ids.length;i++)if(depth[i]>-900)count++
+ const fragments=new Uint32Array(count),coeff=new Float32Array(count*9)
+ count=0
+ for(let i=0;i<ids.length;i++)if(depth[i]>-900){
+  const g=ids[i],l=3*i,c=palette[g],accent=(c>>16)-(c&255)>20
   const k=((uv[i*2]*5)&255)+256*((uv[i*2+1]*4)&255),rough=g?maps.rough[k]:.41
   const detail=g?(portrait?.74:.61):.11,dx=maps.normal[k*2]*detail,dy=maps.normal[k*2+1]*detail
   let nx=surface[l]+(direction[g]?dy:dx),ny=surface[l+1]+(direction[g]?dx:dy),nz=surface[l+2]
@@ -487,15 +536,31 @@ function lightFigure(W,H,yaw,pitch,colors,out,portrait){
   const edge=(1-nz)**3,gloss=(.095+.44*edge)*(1.27-rough)
   const key=Math.max(0,(-.54*nx-.76*ny+.37*nz+.19)/1.19),rim=Math.max(0,.92*nx-.35*ny-.14*nz)**4
   const fiber=1+detail*(maps.height[k]-.5)*.92
+  if(!portrait)fragments[count++]=i
   for(let m=0;m<3;m++){
-   const albedo=accent?((c>>(16-8*m)&255)/255)**2.2*(m===1?.81:1.2):(portrait?.041:g?.225:.118)*[.85,.92,1][m]
+   const neutral=(portrait?.041:g?.225:.118)*[.85,.92,1][m]
    const spec=(!portrait&&nx>0?.7:1)*(hdr[lo][env+m]*(1-mix)+hdr[lo+1][env+m]*mix)*gloss
    const fill=hdr[3][diff+m]*.24
-   linear[l+m]=shadow*(fiber*albedo*(.115+1.19*key+fill)+(accent?.4:g?.95:portrait?.44:.75)*spec+rim*(portrait?[1.8,.33,.042]:[.34,.21,.14])[m]+edge*.047)
+   const ambient=shadow*(rim*(portrait?[1.8,.33,.042]:[.34,.21,.14])[m]+edge*.047)
+   const diffuse=shadow*fiber*(.115+1.19*key+fill)
+   const reflected=shadow*spec
+   if(!portrait){
+    const p=(count-1)*9+3*m
+    coeff[p]=ambient+.4*reflected
+    coeff[p+1]=diffuse
+    coeff[p+2]=ambient+neutral*diffuse+(g?.95:.75)*reflected
+   }else{
+    const albedo=accent?((c>>(16-8*m)&255)/255)**2.2*(m===1?.81:1.2):neutral
+    linear[l+m]=ambient+albedo*diffuse+(accent?.4:g?.95:.44)*reflected
+   }
   }
  }
  // Short screen-space diffusion of light, depth- and tissue-gated to avoid bleed across air gaps.
  const r=Math.max(1,Math.round(scale*.5)),spread=[-r,r,-W*r,W*r,-2*r,2*r,2*W*r,-2*W*r]
+ if(!portrait){
+  litPose={key:poseKey,ids,depth,fragments,coeff,linear,spread,image:new Uint8ClampedArray(W*H*4)}
+  return tintFigure(litPose,palette,out)
+ }
  for(let i=0;i<ids.length;i++)if(depth[i]>-900){
   const g=ids[i],l=i*3
   for(let m=0;m<3;m++){
@@ -634,4 +699,206 @@ function mountAtmosphere(el){
   if(animate)requestAnimationFrame(draw)
  }
  draw(0)
+}
+
+// Lathed solids in local units. The profile runs from the bottom centre to the top centre.
+// Surfaces share a z-buffer so the chrome hub, cutouts and stamped cap occlude correctly.
+function renderEquipment(kind,W,H,out){
+ const bottle=kind==='Bottle',medal=kind==='Medal',watch=kind==='Watch'
+ const profile=watch?[
+ [-8,0,0],[-8,37,0],[-7,40,2],[-5,41,2],[-4,42,0],[-1,42,0],[0,42,2],[2,42,2],[3,42,1],[4,42,1],[5,42,0],[8,41,2],[9,40,2],[9,39,0],[9,37,0],[9,36,1],[8,35,2],[7,34,0],[6,33,0],[6,0,0]
+ ]:bottle?[
+ [-46,0,0],[-46,15,0],[-45,17,0],[-43,18,0],[-41,18,0],[-40.5,18,2],[-40,18,1],
+ [-38,18,1],[-37,17.6,0],[16,20,4],[18,20.5,0],[19,20.5,2],[20,20,0],
+ [21,20,0],[22,21.5,1],[30,21.5,5],[31,21,1],[32,20,1],[32,18,0],
+ [33,18,0],[35,15,0],[36,11,0],[37,10,2],[41,10,0],[42,11,1],[45,11,1],[46,10,1],[46,0,1]
+ ]:medal?[
+ [-7,0,0],[-7,37,0],[-5,40,2],[-4,40,1],[2,40,5],[4,40,1],[6,39,1],[7,38,3],
+ [7,36,1],[6,35,1],[6,33,0],[7,32,2],[7,31,2],[6,30,0],[5,29,1],[5,26,1],[5.5,25,3],[6,24,0],[6,0,6]
+ ]:[
+ [-9,9,2],[-9,35,0],[-11,37,0],[-11,39,0],[-9,41,0],[-4,41,0],[-3,40,2],[-2,41,1],[2,41,1],[3,40,0],[4,41,0],[9,41,0],[11,39,0],[11,36,0],[10,35,1],[9,34,1],[8,33,0],[8,22,7],[9,21,0],[10,20,0],[10,17,0],[9,16,0],[10,15,2],[11,14,2],[11,10,2],[10,9,2],[-9,9,0]
+ ]
+ const pixels=new Float32Array(W*H).fill(-999),ids=new Uint8Array(W*H)
+ const t=watch?.925:bottle?.25:medal?.83:.67,c=Math.sqrt(1-t*t),angle=watch?.32:bottle?.25:medal?-.67:.72
+ const co=Math.cos(angle),si=Math.sin(angle),scale=Math.min(W,H)/(watch?104:bottle?102:95)
+ function ring([u,r]){
+  return Array.from({length:129},(_,i)=>{
+   const a=Math.PI*i/64,x=r*Math.sin(a),z=r*Math.cos(a),y=z*t-u*c
+   return [W*.5+scale*(co*x-si*y),H*.5+scale*((watch?5:0)+si*x+co*y),u*t+z*c,x,z,u]
+  })
+ }
+ function face(a,b,d,m,ny,nr){
+  const dx=b[0]-a[0],dy=b[1]-a[1],ex=d[0]-a[0],ey=d[1]-a[1],det=dx*ey-dy*ex
+  if(Math.abs(det)<1e-6)return
+  const x0=Math.max(0,Math.ceil(Math.min(a[0],b[0],d[0]))),x1=Math.min(W-1,Math.floor(Math.max(a[0],b[0],d[0])))
+  const y0=Math.max(0,Math.ceil(Math.min(a[1],b[1],d[1]))),y1=Math.min(H-1,Math.floor(Math.max(a[1],b[1],d[1])))
+  for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){
+   const x=i-a[0],y=j-a[1],p=(x*ey-y*ex)/det,q=(dx*y-dy*x)/det
+   if(p<-.0001||q<-.0001||p+q>1.0001)continue
+   const l=1-p-q,k=i+j*W,z=a[2]*l+b[2]*p+d[2]*q
+   if(z<pixels[k])continue
+   pixels[k]=z
+   const X=a[3]*l+b[3]*p+d[3]*q,Z=a[4]*l+b[4]*p+d[4]*q,U=a[5]*l+b[5]*p+d[5]*q
+   const r=Math.hypot(X,Z)||.001,phi=Math.atan2(X,Z)
+   let nX=nr*X/r,nZ=nr*Z/r,N=nZ*t-ny*c
+   const nx=nX*co-N*si,up=-nX*si-N*co,nz=nZ*c+ny*t
+   const grain=((Math.imul(k,15485863)>>>6)%97)/97-.5
+   let material=m
+   if(m===4&&Z>0&&Math.abs(U+7)<6&&Math.abs(X+(U+7)*-.42)<10){
+    const a=X-(U+7)*.42
+    if(Math.abs(a+6)<2||Math.abs(a)<2||Math.abs(a-6)<2)material=1
+   }
+   if(m===6){
+    const a=X*.80+Z*.60,b=Z*.80-X*.60
+    if(Math.abs(b)<10&&Math.abs(a+b*.42)<14&&Math.abs((a+b*.42+45)%9-4.5)<2.65)material=1
+   }
+   if(m===7&&r>26&&r<31&&Math.cos(phi*24)>.54)material=2
+   const orange=material===1||material===5,steel=material===2||material===3
+   const glint=steel?Math.cos(phi*2+.75)*.44+.53:1
+   const lines=m===5?.8+.2*Math.sin(phi*68):1
+   const shade=Math.max(0,.68*nz+.7*up-.39*nx)
+   const rim=Math.pow(1-Math.min(1,Math.abs(nz)),3)
+   const broad=Math.pow(Math.max(0,.845*nz+.4*up-.36*nx),12)
+   const stripe=Math.exp(-Math.pow((nx+.52)*10,2))*.45+Math.exp(-Math.pow((nx-.74)*19,2))*.58
+   const faceLight=(1+(-i/W-j/H+1)*.73)
+   const spec=(stripe+broad*.49+rim*.92)*lines
+   let light=(.22+.8*shade)*faceLight*lines
+   const rgb=orange?[255,89,13]:steel?[221,222,226]:[39,40,44]
+   if(steel)light=(.35+glint)*(.37+.67*shade)
+   const k0=k*4
+   for(let v=0;v<3;v++)out[k0+v]=rgb[v]*light+spec*(orange?79:steel?132:95)+grain*(steel?11:8)+(v===0?Math.max(0,nx)*rim*64:0)
+   out[k0+3]=255
+  }
+ }
+ let prev=ring(profile[0])
+ for(let i=1;i<profile.length;i++){
+  const [u,r,m]=profile[i],du=u-profile[i-1][0],dr=r-profile[i-1][1],len=Math.hypot(du,dr)||1
+  const next=ring(profile[i])
+  for(let j=0;j<128;j++){
+   face(prev[j],prev[j+1],next[j],m,-dr/len,du/len)
+   face(next[j],next[j+1],prev[j+1],m,-dr/len,du/len)
+  }
+  prev=next
+ }
+ return ids
+}
+
+// Render the short, pointer-driven turn away from the UI thread. A single
+// outstanding frame keeps the queue bounded even during fast swipes.
+function mountWeightMotion(el){
+ const sheet=el.closest?.('.sheet')
+ if(!sheet||!globalThis.Worker||!globalThis.ImageData||!motionOK())return
+ const ctx=el.getContext('2d')
+ let worker,dropTimer,after,requested=0,pose=0,busy=false,failed=false
+ const tmp=document.createElement('canvas'),draw=tmp.getContext('2d')
+ if(!draw)return
+ function release(){
+  clearTimeout(after);clearTimeout(dropTimer)
+  worker?.terminate();worker=null;busy=false;pose=requested=0
+  if(el.isConnected)el.redraw()
+ }
+ function fail(){failed=true;release()}
+ function queue(){
+  if(failed||busy||pose===requested)return
+  if(!el.isConnected||document.hidden||modal.open||!motionOK())return release()
+  clearTimeout(dropTimer)
+  if(!worker){
+   let url
+   try{
+    url=URL.createObjectURL(new Blob([drawWeight.toString(),
+      ';self.onmessage=e=>{const {step,w}=e.data;const rgba=new Uint8ClampedArray(w*w*4);drawWeight(w,w,rgba,step/10);postMessage({step,w,rgba},[rgba.buffer])}'
+    ],{type:'text/javascript'}))
+    worker=new Worker(url)
+    worker.onerror=e=>{e.preventDefault();fail()}
+    worker.onmessage=({data})=>{
+     clearTimeout(dropTimer)
+     busy=false
+     if(!el.isConnected||document.hidden||modal.open||!motionOK())return release()
+     pose=data.step
+     if(!pose){el.redraw()}
+     else{
+      if(tmp.width!==data.w)tmp.width=tmp.height=data.w
+      draw.putImageData(new ImageData(data.rgba,data.w,data.w),0,0)
+      ctx.clearRect(0,0,el.width,el.height)
+      ctx.drawImage(tmp,0,0,el.width,el.height)
+     }
+     if(requested!==pose)requestAnimationFrame(queue)
+     else dropTimer=setTimeout(release,1800)
+    }
+   }catch{return fail()}
+   finally{if(url)URL.revokeObjectURL(url)}
+  }
+  const gap=requested-pose
+  const step=pose+Math.sign(gap)*Math.ceil(Math.abs(gap)*.27)
+  busy=true
+  worker.postMessage({step,w:el.getBoundingClientRect().width>330?440:320})
+  dropTimer=setTimeout(fail,1200)
+ }
+ function turn(target,settle){
+  if(failed||!motionOK())return
+  clearTimeout(after);requested=target;queue()
+  if(settle)after=setTimeout(()=>{requested=0;queue()},settle)
+ }
+ function track(event,press){
+  if(event.target.closest('button, a, input')||!motionOK())return
+  const box=el.getBoundingClientRect()
+  const x=(event.clientX-box.left)/box.width,y=(event.clientY-box.top)/box.height
+  if(x<0||x>1||y<0||y>1){if(requested)turn(0);return}
+  turn(press?(x<.5?9:-9):Math.round(14*(.5-x)+5*(y-.5)),press?210:470)
+ }
+ sheet.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!e.buttons)track(e,false)},{passive:true})
+ sheet.addEventListener('pointerdown',e=>{if(e.isPrimary&&e.button===0)track(e,true)},{passive:true})
+ sheet.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&requested)turn(0)},{passive:true})
+}
+
+// The face, markers and hand use the same projection as the machined case.
+function paintWatch(el,elapsed){
+ if(!el||!el.isConnected||!artCache.has('Watch'))return
+ const second=motionOK()?Math.max(0,Math.floor(elapsed))%60:0
+ if(el.displaySecond===second)return
+ const ctx=el.getContext('2d')
+ if(!ctx)return
+ el.displaySecond=second
+ const unit=el.width/104
+ const circle=(x,y,r,fill)=>{ctx.fillStyle=fill;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+ ctx.clearRect(0,0,el.width,el.height)
+ ctx.putImageData(artCache.get('Watch').img,0,0)
+ ctx.save()
+ ctx.translate(el.width/2,el.height/2+unit*5)
+ ctx.scale(unit,unit);ctx.rotate(.32)
+ ctx.save();ctx.globalCompositeOperation='destination-over'
+ ctx.scale(1,.925)
+ for(const a of [0,.87,-.87]){
+  ctx.save();ctx.rotate(a)
+  const r=a?5:7,h=a?47:52
+  const edge=ctx.createLinearGradient(-r,0,r,0)
+  const list=a?['#383839','#8d8c8a','#393736','#161618']:['#a33200','#ffab5e','#ff7826','#d74608','#762102']
+  list.forEach((c,i)=>edge.addColorStop(i/(list.length-1),c))
+  ctx.fillStyle='#737374';ctx.fillRect(-r*.64,-h+4,1.28*r,16)
+  ctx.fillStyle=edge;ctx.fillRect(-r,-h,2*r,7)
+  for(let j=1;j<r*2;j+=1.2){ctx.fillStyle='#12080444';ctx.fillRect(j-r,-h,.34,6)}
+  ctx.fillStyle=a?'#c9c9ce':'#ffab71';ctx.fillRect(-r,-h,2*r,.8)
+  ctx.restore()
+ }
+ ctx.restore()
+ ctx.translate(0,-6*Math.sqrt(1-.925**2));ctx.scale(1,.925)
+ const glass=ctx.createLinearGradient(-16,-30,20,32)
+ glass.addColorStop(0,'#464849');glass.addColorStop(.52,'#252627');glass.addColorStop(.54,'#1a1a1c');glass.addColorStop(1,'#101114')
+ circle(0,0,33,glass)
+ for(let i=0;i<60;i++){
+  ctx.save();ctx.rotate(i*Math.PI/30)
+  ctx.fillStyle=i%15===0?'#ff802e':i%5===0?'#fff':'#bababa'
+  ctx.fillRect(i%5?-.32:-.85,-31,i%5?.64:1.7,i%5?2.1:5.3)
+  ctx.restore()
+ }
+ ctx.font='bold 6px Arial';ctx.textAlign='center';ctx.fillStyle='#eee'
+ ctx.fillText('60',0,-19);ctx.fillText('15',21,2);ctx.fillText('30',0,23);ctx.fillText('45',-21,2)
+ ctx.save();ctx.translate(-5,9);ctx.transform(1,0,-.45,1,0,0);ctx.fillStyle='#fc762b'
+ for(let i=0;i<3;i++)ctx.fillRect(i*3.3,0,2.1,5)
+ ctx.restore()
+ ctx.rotate(second*Math.PI/30)
+ ctx.fillStyle='#0008';ctx.fillRect(-.25,-27,2.25,36)
+ ctx.fillStyle='#ff7527';ctx.fillRect(-1,-29,2,38)
+ circle(0,0,4,'#d3d3d4');circle(0,0,2.7,'#f56c17');circle(0,0,1,'#17171a')
+ ctx.restore()
 }

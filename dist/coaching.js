@@ -56,7 +56,7 @@ function adaptTarget(item,h){
 
 function toolsForPage(){
  if(tab==='Active')return ''
- const links=({Today:[['mobile:chat','Ask Stride','bolt'],['mobile:health','Health','clock'],['welcome','My plan','person'],['remind','Reminders','clock']],Training:[['coach','Coach','bolt'],['demos','Movement guides','play']],Progress:[['mobile:review','Week','Progress'],['month','Month','Progress'],['mobile:privacy','Privacy','person']],Fuel:[['pulse:menu','Daily meals','Fuel'],['shop:open','Compare groceries','edit'],['weekMeals','Weekly dish','cal'],['localPrices','Local prices','edit']]})[tab]
+ const links=({Today:[['mobile:chat','Ask Stride','bolt'],['mobile:health','Health','clock'],['welcome','My plan','person'],['remind','Reminders','clock']],Training:[['coach','Coach','bolt'],['library','Exercise library','layers']],Progress:[['mobile:review','Week','Progress'],['month','Month','Progress'],['mobile:privacy','Privacy','person']],Fuel:[['pulse:menu','Daily meals','Fuel'],['shop:open','Compare groceries','edit'],['weekMeals','Weekly dish','cal'],['localPrices','Local prices','edit']]})[tab]
  const bar='<div class="hubStrip tools'+tab+'">'+links.map(([a,b,c])=>secondary(a,b,c)).join('')+'</div>'+(tab==='Progress'?B('cloud:open',icon('cloud')+'<span><b>Account & sync</b><small>'+(cloudSession?esc(cloudSession.email):'Save your progress across devices')+'</small></span>'+icon('chevron'),'accountLink'):'')
  return tab==='Today'?'<div class="todaySupport">'+(day===today?pulse.strip()+journey.todayLink():'')+bar+'</div>':bar
 }
@@ -65,8 +65,9 @@ function welcome(){
  const fields=modal.querySelector?.('.pad')
  if(!fields)return
  modal.querySelector('h2').textContent='Your profile'
- fields.insertAdjacentHTML('afterbegin','<div class="firstStride"><strong>Start your plan</strong><p>Pick your goal, training days and equipment. You can change them anytime.</p></div>')
- fields.querySelector('[data-do="savePlan"]').insertAdjacentHTML('beforebegin',select('firstDiet','Meal preference',['Vegetarian','Vegan','Includes eggs'],db.f.diet)+field('firstBudget','Meal basket limit (₹)',db.f.budget,0,100000,.01))
+ fields.insertAdjacentHTML('afterbegin','<div class="firstStride"><strong>Start your plan</strong><p>Choose your days and workout length. You can adjust them anytime.</p></div>')
+ if(!db.setup&&!db.h.length&&!db.active)fields.querySelector('.firstStride').insertAdjacentHTML('afterend','<details class="transfer"><summary>Already use Stride? Restore your backup</summary>'+backupInput()+'<small>Choose a JSON file from Progress → Data → Export full backup. Review the totals before restoring.</small><div id="studioError" role="alert"></div></details>')
+ fields.querySelector('.preferences').insertAdjacentHTML('beforebegin','<div class="fields">'+select('firstDiet','Meal preference',['Vegetarian','Vegan','Includes eggs'],db.f.diet)+field('firstBudget','Meal basket limit (₹)',db.f.budget,0,100000,.01)+'</div>')
 }
 function monthSummary(key){
  const period=db.h.filter(w=>w.day.slice(0,7)===key),records=new Map(),older=new Map()

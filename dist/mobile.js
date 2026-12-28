@@ -553,6 +553,8 @@ const mobile=(()=>{
     try{await cloudRequest('/functions/v1/stride-account','POST',{action:'delete-own-account'});stopSync();cloudSession=cloudCopy=null;paintSync();reset();cloudBox('Account deleted. Local data retained.')}
     catch{out.textContent='Deletion unconfirmed. Sign in again and retry.'}finally{cloudBusy=false}
    }else{
+    if(!deviceCurrent())return
+    deviceClearing=true
     globalThis.StrideAndroid?.cancel?.();localStorage.removeItem('stride.foods');localStorage.removeItem('stride.owner');localStorage.removeItem('stride.recovery');localStorage.removeItem('stride.v1');localStorage.removeItem('stride.errors');reset();cloudSession=cloudCopy=null;location.reload()
    }
   }

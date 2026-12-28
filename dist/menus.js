@@ -20,7 +20,8 @@ function mealLog(id){
   const k=item.key,n=Math.min(db.f.have[k]||0,item.q/db.f.serves)
   if(n){used[k]=n;db.f.have[k]-=n}
  }
- db.meals.unshift({idx:id,day:dateKey(),used})
+ const group=$('kitchenGroup')?.value
+ db.meals.unshift({idx:id,day:dateKey(),used,...(['Breakfast','Lunch','Dinner','Snacks'].includes(group)?{group}:{})})
  rerender(Object.keys(used).length&&shortStock.length?'Logged. Only pantry stock on hand was deducted.':Object.keys(used).length?'Serving logged · pantry updated':'Serving logged')
 }
 function undoMeal(n){

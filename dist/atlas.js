@@ -25,7 +25,7 @@ function anatomyArt(paint){
  return '<div class="scope '+aspect+'"><div class="plate"><svg viewBox="0 0 1254 1254" aria-label="Select a muscle region">'+shapes(frontPlate,662)+shapes(backPlate,1836)+'</svg></div></div>'
 }
 function bodyPanel(){
- const sum=muscleSummary(db.h,today),working=new Set(((day===today&&db.active)||planFor(day)).items.flatMap(m=>anatomy[m.id]))
+ const sum=muscleSummary(db.h,today),working=new Set((tab==='Training'?((day===today&&db.active)||planFor(day)):sessionForDisplay(day)).items.flatMap(m=>anatomy[m.id]))
  const paint=k=>{
  const t=sum[k],dim='#9b9da0',hot='#ff600b'
  if(selectedZone)return k===selectedZone?'#ff620a':'#9c9fa1'
@@ -59,17 +59,39 @@ function findMoves(purpose='browse',zone=''){
  const all=Object.keys(exercises)
  openBox(purpose==='browse'?'Exercise library':purpose==='swap'?'Replace exercise':'Choose exercises','<label class="field">Search '+all.length+' exercises<input type="search" id="lookup" placeholder="Try squat, chest or row"></label><div class="fields">'+select('area','Muscle',['All',...zones],zone||'All')+select('gear','Equipment',['All',...new Set(Object.values(kit))],'All')+'</div><div class="between">'+B('newmove','Create exercise','text')+B('favorites','Favourites','text')+'</div><div id="matches"></div><div class="fixedbtn">'+secondary('backPicker',purpose==='draft'?'Back to routine':'Done')+'</div>');listMoves()
 }
+function exerciseSearch(text){
+ return String(text).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
+ .replace(/\b(?:no equipment|body weight|bodyweight)\b/g,'body only')
+ .replace(/\b(press|push|pull|sit|chin)[\s-]*ups?\b/g,(_,kind)=>(kind==='press'?'push':kind)+'up')
+ .replace(/\b(squat|curl|row|raise|lunge|extension|press|plank|dip|bridge|deadlift|dumbbell|barbell|kettlebell)(?:es|s)\b/g,'$1')
+ .replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+}
 function listMoves(){
- let q=$('lookup').value?.toLowerCase().trim()||'',zone=$('area').value||'All',e=$('gear').value||'All'
- let ids=Object.keys(exercises).filter(k=>(q==='★'?gym().pins.includes(k):(exercises[k][0]+' '+exercises[k][1]+' '+(details[k]?.primary||[]).join(' ')).toLowerCase().includes(q))&&(zone==='All'||anatomy[k].includes(zone))&&(e==='All'||kit[k]===e))
- $('matches').innerHTML='<small>'+ids.length+' matches</small>'+ids.slice(0,searchLimit).map(k=>{
+ const lookup=$('lookup'),q=exerciseSearch(lookup.value||''),zone=$('area').value||'All',e=$('gear').value||'All'
+ const onlyPins=lookup.dataset?.pins==='1',words=q.split(' ').filter(Boolean)
+ const pins=new Set(gym().pins),ranked=[]
+ for(const k of Object.keys(exercises)){
+  if((onlyPins&&!pins.has(k))||(zone!=='All'&&!anatomy[k].includes(zone))||(e!=='All'&&kit[k]!==e))continue
+  const x=exercises[k],name=exerciseSearch(x[0])
+  const text=name+' '+exerciseSearch([kit[k],x[1],...anatomy[k],...(details[k]?.primary||[])].join(' '))
+  if(!words.every(word=>text.includes(word)))continue
+  const rank=q?(name===q?0:name.startsWith(q)?1:words.every(w=>name.includes(w))?2:3):0
+  ranked.push({k,rank})
+ }
+ const ids=ranked.sort((a,b)=>a.rank-b.rank).map(e=>e.k)
+ const fav=modal.querySelector?.('[data-do="favorites"]')
+ if(fav){fav.setAttribute('aria-pressed',String(onlyPins));fav.textContent='Favourites ('+pins.size+')'}
+ const active=q||onlyPins||zone!=='All'||e!=='All'
+ $('matches').innerHTML='<div class="between matchHead"><small role="status">'+ids.length+' match'+(ids.length===1?'':'es')+'</small>'+(active?B('clearMoves','Clear filters','text'):'')+'</div>'+
+ (!ids.length?'<p>'+(onlyPins&&!pins.size?'Star an exercise to find it here.':'Try another movement, or clear your filters.')+'</p>':'')+
+ ids.slice(0,searchLimit).map(k=>{
  const exists=picker==='draft'?draft.items.some(m=>m.id===k):db.active?.items.some(m=>m.id===k)
- return '<div class="row">'+B('guide:'+k,'<span class="grow">'+esc(exercises[k][0])+'<small>'+esc(kit[k])+' · '+esc(exercises[k][1])+'</small></span>','grow left')+(picker==='browse'?B('pin:'+k,gym().pins.includes(k)?'★':'☆','square','Toggle favourite'):exists?icon('check'):B('pick:'+k,icon('plus'),'square','Add '+exercises[k][0]))+'</div>'
+ return '<div class="row">'+B('guide:'+k,'<span class="grow">'+esc(exercises[k][0])+'<small>'+esc(kit[k])+' · '+esc(exercises[k][1])+'</small></span>','grow left')+(picker==='browse'?B('pin:'+k,pins.has(k)?'★':'☆','square pinToggle'+(pins.has(k)?' pinned':''),(pins.has(k)?'Remove favourite ':'Save favourite ')+exercises[k][0]):exists?icon('check'):B('pick:'+k,icon('plus'),'square','Add '+exercises[k][0]))+'</div>'
  }).join('')+(ids.length>searchLimit?B('moreMoves','Show more','text full'):'')
 }
 function teach(id){
  let x=exercises[id],t=details[id],source=$('lookup')&&modal.open
- openBox(esc(x[0]),demoArt(id)+'<div class="kicker">'+esc(x[1])+' · '+esc(kit[id])+'</div>'+(t?'<small>'+esc(t.difficulty)+' · '+esc(t.primary.join(', '))+'</small><ol>'+t.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>':'<p>'+esc(x[3])+'</p>')+B('guidePin:'+id,gym().pins.includes(id)?'Remove favourite':'Save favourite','text')+secondary('trend:'+id,'View exercise history')+(source?btn('libraryBack','Back to library'):secondary('close','Close')),'guide/'+id)
+ openBox(esc(x[0]),demoArt(id)+'<div class="kicker">'+esc(x[1])+' · '+esc(kit[id])+'</div>'+(t?'<small>'+esc(t.difficulty)+' · '+esc(t.primary.join(', '))+'</small><ol>'+t.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>':'<p>'+esc(x[3])+'</p>')+(db.active&&source&&picker==='browse'&&!db.active.items.some(m=>m.id===id)?btn('addFromGuide:'+id,'Add to current workout','plus'):'')+B('guidePin:'+id,gym().pins.includes(id)?'Remove favourite':'Save favourite','text')+secondary('trend:'+id,'View exercise history')+(source?btn('libraryBack','Back to library'):secondary('close','Close')),'guide/'+id)
 }
 function newMovement(){
  openBox('New exercise','<label class="field">Exercise name<input id="moveName" maxlength="50" placeholder="Name your exercise"></label>'+select('moveZone','Main muscle',zones,'Chest')+select('moveType','Tracking',[['body','Reps'],['load','Weight and reps'],['time','Time'],['cardio','Cardio time and distance']],'body')+'<label class="field">Form cue<input id="cue" maxlength="160" placeholder="Optional reminder"></label>'+btn('makeMove','Save exercise'))

@@ -47,7 +47,7 @@ function alternatives(id){
 }
 function weekCost(ids){return groceryList(db.f,foods,ids)[0].total}
 function weekDraft(limit){
- const options=mealOptions(db.f,foods).filter(r=>![14,17].includes(r.idx)&&r.best.total<=limit)
+ const options=mealOptions(db.f,foods).filter(r=>!snackRecipe(r.idx)&&r.best.total<=limit)
  if(!options.length)return []
  let ids=[],seen=new Set()
  for(let day=0;day<7;day++){
@@ -76,7 +76,7 @@ function planWeek(index){
  const limit=db.f.pantryOnly?0:Math.round(100*+$('weekBudget').value)
  if(index==null){db.f.week=weekDraft(limit);db.f.weekStart=dateKey()}
  else{
- const ids=[...db.f.week],old=ids[index],options=mealOptions(db.f,foods).filter(r=>![14,17].includes(r.idx))
+ const ids=[...db.f.week],old=ids[index],options=mealOptions(db.f,foods).filter(r=>!snackRecipe(r.idx))
  const start=options.findIndex(r=>r.idx===old)
  for(let j=1;j<options.length;j++){
  ids[index]=options[(start+j)%options.length].idx
@@ -225,3 +225,29 @@ const compareShop=(()=>{
  return {handle,quote,active}
 })()
 
+
+// A snack is a standalone light dish, never a full base-and-side pairing.
+const snackIDs=new Set([2,9,14,15,16,17])
+function snackRecipe(idx){return snackIDs.has(idx)}
+
+function cookParts(idx,servings){
+ const b=mealBase[idx]
+ if(b===undefined)return []
+ const side=sides[(idx-(recipes.length-bases.length*sides.length))%sides.length]
+ return [bases[b],side].map(([name,amounts,minutes,method])=>({
+  name,minutes,method,amounts:Object.entries(amounts).map(([id,n])=>{
+   const f=foods.find(i=>i.key===id)
+   return {name:f.name,id,n:n*servings,unit:f.unit}
+  })
+ }))
+}
+function cookGuide(r){
+ const parts=cookParts(r.idx,db.f.serves)
+ if(!parts.length)return '<p>'+esc(r.steps)+'</p>'
+ return '<div class="cookParts">'+parts.map((p,i)=>'<section><div class="between"><h3>'+esc(p.name)+'</h3><small>'+p.minutes+' min</small></div><small>'+p.amounts.map(f=>esc(f.name)+' '+units(f.n,f.unit)).join(' · ')+'</small><p>'+esc(p.method)+'</p></section>').join('')+'</div>'
+}
+function matchRow(r){
+ const total=money(r.best.total/100)
+ const note=r.missing?'Est. '+r.best.store:'Pantry ready'
+ return B('recipe:'+r.idx,'<span class="matchInfo"><b>'+esc(r.name)+'</b><small>'+icon('clock')+r.time+' min'+prep(r.idx)+' · ~'+r.protein+' g protein</small></span><span class="matchBill"><b>'+total+'</b><small>'+esc(note)+'</small></span>'+icon('chevron'),'matchRow')
+}

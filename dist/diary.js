@@ -115,23 +115,27 @@ const diary=(()=>{
  const fmt=n=>n==null?'—':Number(n.toFixed(2))
  const values=list=>list.map(e=>scaled(e.food,e.q))
  const tap=(a,t,c='secondary',aria)=>B('diary:'+a,t,c,aria)
+ let lastDrink=null
  const tile=()=>{
   let list=rows(dateKey()),v=sum(values(list))
   const water=db.diary?.water?.[dateKey()]||0
   return tap('today','<span><b>Food diary</b><small>'+(list.length?list.length+' logged today':'Add your first meal')+'</small></span><i>↗</i>','fdTile')+
-   '<div class="fuelMetrics">'+[[Math.round(v[0]),'kcal'],[fmt(v[1]),'g protein'],[water,'ml water']].map(([n,u])=>'<span><strong>'+n+'</strong> '+u+'</span>').join('')+'</div>'
+   '<div class="fuelMetrics">'+[[Math.round(v[0]),'kcal'],[fmt(v[1]),'g protein'],[fmt(v[2]),'g carbs']].map(([n,u])=>'<span><strong>'+n+'</strong> '+u+'</span>').join('')+'</div>'+
+   '<section class="drinkDock">'+sculpture('Bottle')+'<div><small>Water today</small><b aria-live="polite">'+water+' ml</b></div>'+
+   (lastDrink?.day===dateKey()&&lastDrink.after===water?tap('undoSip','Undo','text'):tap('editSip','Edit','text'))+tap('sip','+250 ml','sip')+'</section>'
  }
  const back=()=>tap('home','‹ Diary','text')
- const commit=()=>{save();if(tab!=='Active')render();home()}
+ const commit=(edit=null)=>{lastEdit=edit;save();if(tab!=='Active')render();home()}
  const foodList=()=>[...state().custom,...base,...household,...mobile.catalog(),...(globalThis.indianFoods||[]),...dishes()]
  function home(view='day'){
+  diaryView=view
   let data=state(),list=rows(date),vs=values(list),v=sum(vs),water=data.water[date]||0
   const amount=i=>vs.length&&vs.every(a=>a[i]==null)?'Unknown':fmt(v[i])+' '+units[i]+(vs.some(a=>a[i]==null)?' *':'')
   const target=(name,x)=>data.targets[name]&&(name!=='Energy'||db.pulse?.adult)?'<small>of '+data.targets[name]+'</small><progress max="'+data.targets[name]+'" value="'+x+'"></progress>':''
   const nav='<div class="fdNav">'+tap('prev','‹','square','Previous day')+'<input aria-label="Diary date" min="2000-01-01" max="2099-12-31" id="fdDate" type="date" value="'+date+'">'+tap('next','›','square','Next day')+'</div><div class="fdTabs">'+['Diary','Nutrients','7 days','Targets'].map((s,i)=>tap(['home','details','week','targets'][i],s,'chip '+(['day','details','week','targets'][i]===view?'sel':''))).join('')+'</div>'
   let html=''
   if(view==='day'){
-   html='<div class="fdHero"><div><small>'+ (date===dateKey()?'TODAY':'SELECTED DAY')+' · '+list.length+' LOGGED</small><strong>'+fmt(v[0])+' <em>kcal</em></strong>'+target('Energy',v[0])+'</div><div class="fdMacros">'+[1,2,3].map(i=>'<div>'+labels[i]+'<b>'+fmt(v[i])+' g</b>'+target(labels[i],v[i])+'</div>').join('')+'</div></div>'
+   html=undoNotice(data)+'<div class="fdHero"><div><small>'+ (date===dateKey()?'TODAY':'SELECTED DAY')+' · '+list.length+' LOGGED</small><strong>'+fmt(v[0])+' <em>kcal</em></strong>'+target('Energy',v[0])+'</div><div class="fdMacros">'+[1,2,3].map(i=>'<div>'+labels[i]+'<b>'+fmt(v[i])+' g</b>'+target(labels[i],v[i])+'</div>').join('')+'</div></div>'
    html+='<div class="fdWater"><div><b>Water · '+water+' ml</b>'+target('Water',water)+'</div>'+tap('water','Edit')+tap('drink','+250 ml','primary')+'</div>'
    for(let g of [...groups,'Kitchen']){
     let items=list.filter(e=>e.group===g)
@@ -154,16 +158,31 @@ const diary=(()=>{
  const read=id=>$(id).value.trim()===''?($(id).validity?.badInput?NaN:null):Number($(id).value)
  const error=s=>{$('fdError').textContent=s;$('fdError').scrollIntoView?.({block:'nearest'})}
  const ending='<small id="fdError" role="alert"></small>'
+ function recentFoods(){
+  const entries=state().entries,seen=new Set(),links=[]
+  for(let i=entries.length-1;i>=0&&links.length<4;i--){
+   const e=entries[i],name=e.food.name.toLowerCase().trim()
+   if(seen.has(name))continue
+   seen.add(name)
+   links.push(tap('recent:'+i,'<span>'+esc(e.food.name)+'</span><small>'+fmt(e.q)+' '+esc(e.food.unit)+'</small>','recentItem'))
+  }
+  return links.length?'<section class="fdRecents"><h3>Recently logged</h3><div>'+links.join('')+'</div></section>':''
+ }
  function search(){
   let q=$('fdSearch').value.trim().toLowerCase()
   const alias=Object.hasOwn(aliases,q)?aliases[q][0]:null
   const matches=foodList().map((f,i)=>({f,i})).filter(({f})=>f.name.toLowerCase().includes(q)||alias&&alias===f.key)
-  $('fdHits').innerHTML=matches.slice(0,limit).map(({f,i})=>tap('pick:'+i,'<span>'+esc(f.name)+'<small>'+f.size+' '+f.unit+'</small></span><b>'+fmt(f.v[0])+' kcal</b>','fdLine')).join('')+(matches.length>limit?tap('more','Show more foods'):'')||'<p>No matches. Add the nutrition label as a custom food.</p>'
+  $('fdHits').innerHTML=(q?'':recentFoods())+(matches.slice(0,limit).map(({f,i})=>tap('pick:'+i,'<span>'+esc(f.name)+'<small>'+f.size+' '+f.unit+'</small></span><b>'+fmt(f.v[0])+' kcal</b>','fdLine')).join('')+(matches.length>limit?tap('more','Show more foods'):'')||'<p>No matches. Add the nutrition label as a custom food.</p>')
  }
  const choose=g=>'<label>Meal<select id="fdGroup">'+groups.map(s=>'<option '+(s===g?'selected':'')+'>'+s+'</option>').join('')+'</select></label>'
+ function presetUnit(f){return ['oil','salt','sugar'].includes(f.key)?1:f.size}
+ function portionButtons(f){
+  const factors=[.5,1,1.5,2].filter(n=>n*presetUnit(f)<=100000&&n*presetUnit(f)>=.01)
+  return '<div class="portionButtons">'+factors.map(n=>tap('multiply:'+(n*2),Number((n*presetUnit(f)).toFixed(6))+' '+esc(f.unit),'chip')).join('')+'</div>'
+ }
  function portion(f,q){
   selected=f
-  openBox('Log food',back()+'<h3>'+esc(f.name)+'</h3>'+(f.basis?'<small>Estimated serving · '+esc(f.basis)+'</small>':'')+choose(group)+input('fdQ','Amount ('+f.unit+')',q)+'<div id="fdPreview"></div>'+tap('save',index===null?'Add to diary':'Save changes','primary')+(index===null?'':tap('delete','Remove entry'))+ending)
+  openBox('Log food',back()+'<h3>'+esc(f.name)+'</h3>'+(f.basis?'<small>Estimated serving · '+esc(f.basis)+'</small>':'')+choose(group)+input('fdQ','Amount ('+f.unit+')',q)+portionButtons(f)+'<div id="fdPreview"></div>'+tap('save',index===null?'Add to diary':'Save changes','primary')+(index===null?'':tap('delete','Remove entry'))+ending)
   preview()
  }
  function preview(){
@@ -262,18 +281,91 @@ const diary=(()=>{
  document.addEventListener('input',e=>{if(['fdWords','fdGroup'].includes(e.target.id)&&$('fdBatch')){pending=[];$('fdBatch').innerHTML=''}})
 
 
+ // Copy only food portions. A repeat never deducts pantry stock again.
+ let lastEdit=null,diaryView='day',repeatList=[]
+ function repeatMeal(){
+  const days=[...new Set([...state().entries,...db.meals].map(e=>e.day).filter(day=>day<date))].sort().reverse()
+  if(!days.length)return notice('No earlier meals to copy')
+  openBox('Repeat a meal','<label class="field">Copy from<select id="copyDay">'+days.map(day=>'<option value="'+day+'">'+pretty(day,{weekday:'short',day:'numeric',month:'short',year:'numeric'})+'</option>').join('')+'</select></label><div id="copyMeal"></div><div id="copyItems"></div><small>Logged portions only. Pantry stock and water stay unchanged.</small><div id="copySummary" role="status"></div>'+tap('applyCopy','Add to '+group,'primary')+ending)
+  mealChoices()
+ }
+ function mealChoices(){
+  const data=rows($('copyDay').value),available=[...new Set(data.map(e=>e.group))]
+  $('copyMeal').innerHTML='<label class="field">Original meal<select id="copyFrom">'+available.map(g=>'<option '+(g===group?'selected':'')+'>'+g+'</option>').join('')+'</select></label>'
+  copyChoices()
+ }
+ function copyChoices(){
+  repeatList=rows($('copyDay').value).filter(e=>e.group===$('copyFrom').value)
+  const existing=rows(date).filter(e=>e.group===group)
+  $('copyItems').innerHTML='<h3>For '+group+' · '+pretty(date,{day:'numeric',month:'short'})+'</h3>'+repeatList.map((e,i)=>{
+   const at=existing.findIndex(a=>a.food.name===e.food.name&&a.food.unit===e.food.unit&&a.q===e.q)
+   if(at>=0)existing.splice(at,1)
+   return '<label class="copyPortion"><input type="checkbox" data-portion="'+i+'" '+(at<0?'checked':'')+'><span>'+esc(e.food.name)+'<small>'+fmt(e.q)+' '+esc(e.food.unit)+(at<0?'':' · Already logged')+'</small></span><b>'+fmt(scaled(e.food,e.q)[0])+' kcal</b></label>'
+  }).join('')
+  updateCopy()
+ }
+ function updateCopy(){
+  const chosen=Array.from($('copyItems').querySelectorAll('input:checked'),box=>repeatList[+box.dataset.portion])
+  const totals=sum(values(chosen))
+  $('copySummary').textContent=chosen.length?chosen.length+' selected · '+fmt(totals[0])+' kcal · '+fmt(totals[1])+' g protein':'Select at least one food.'
+  modal.querySelector('[data-do="diary:applyCopy"]').disabled=!chosen.length
+  return chosen
+ }
+ function applyCopy(d){
+  if(!$('copyItems')||!groups.includes(group))return
+  const entries=updateCopy().map(e=>({day:date,group,food:e.food,q:e.q}))
+  if(!entries.length)return
+  if(!valid({entries,water:{},custom:[],targets:{}}))return error('Check the portions before copying.')
+  const start=d.entries.length
+  d.entries.push(...entries)
+  repeatList=[]
+  commit({d,date,start,entries,label:'Added '+entries.length+(entries.length===1?' food':' foods')})
+ }
+ function undoEdit(d){
+  const x=lastEdit
+  if(!x||x.d!==d||x.date!==date)return
+  lastEdit=null
+  if(x.removed)d.entries.splice(x.start,0,x.removed)
+  else if(x.entries.every((e,i)=>d.entries[x.start+i]===e))d.entries.splice(x.start,x.entries.length)
+  else return home()
+  commit()
+ }
+ function undoNotice(d){
+  if(lastEdit?.d!==d||lastEdit.date!==date)return ''
+  return '<div class="diaryUndo"><b role="status">'+esc(lastEdit.label)+'</b>'+tap('undoEdit','Undo','text')+'</div>'
+ }
  function handle(a,n){
   if(["batch","review","fast","remote","photo","barcode","world","online"].includes(a))return extra(a,n)
   let d=state()
   switch(a){
    case 'today':date=dateKey();return home()
+   case 'editSip':date=dateKey();return handle('water')
+   case 'sip':case 'undoSip':{
+    const day=dateKey(),value=d.water[day]||0
+    if(a==='undoSip'){
+     if(lastDrink?.day!==day||lastDrink.after!==value)return notice('Water log changed. Check your diary.')
+     if(lastDrink.before)d.water[day]=lastDrink.before
+     else delete d.water[day]
+     lastDrink=null
+    }else{
+     if(value>99750)return notice('Check your total in the food diary.')
+     d.water[day]=value+250
+     lastDrink={day,before:value,after:value+250}
+    }
+    save();render()
+    const dock=app.querySelector?.('.drinkDock')
+    if(dock?.querySelector('canvas'))dock.querySelector('canvas').dataset.skipIntro='true'
+    moveUI(dock?.querySelector('canvas'),[{rotate:'0deg'},{rotate:'-15deg',translate:'0 -6px',offset:.38},{rotate:'0deg',translate:'0 0'}],390)
+    dock?.querySelector('[data-do="diary:sip"]')?.focus({preventScroll:true})
+    return
+   }
    case 'home':return home()
    case 'details':case 'week':case 'targets':return home(a)
-   case 'prev':case 'next':case 'jump':{const next=moveDay(date,a==='prev'?-1:a==='next'?1:n-6);if(validDate(next))date=next;return home()}
+   case 'prev':case 'next':case 'jump':{const next=moveDay(date,a==='prev'?-1:a==='next'?1:n-6);if(validDate(next))date=next;return home(a==='jump'?'day':diaryView)}
    case 'source':return openBox(title(labels[n]),tap('details','‹ Nutrients','text')+(rows(date).map(e=>{let x=scaled(e.food,e.q)[n];return '<div class="fdLine"><span>'+esc(e.food.name)+'</span><b>'+(x===null?'Unknown':fmt(x)+' '+units[n])+'</b></div>'}).join('')||'<p>No foods logged.</p>'))
-   case 'drink':d.water[date]=Math.min(100000,(d.water[date]||0)+250);return commit()
+   case 'drink':lastDrink=null;d.water[date]=Math.min(100000,(d.water[date]||0)+250);return commit()
    case 'water':return openBox('Water',back()+input('fdW','Total water (ml)',d.water[date]||0)+tap('setWater','Save water','primary')+ending)
-   case 'setWater':{let x=read('fdW');if(!Number.isInteger(x)||x<0||x>100000)return error('Enter a whole number from 0 to 100000.');if(x)d.water[date]=x;else delete d.water[date];return commit()}
+   case 'setWater':{let x=read('fdW');if(!Number.isInteger(x)||x<0||x>100000)return error('Enter a whole number from 0 to 100000.');lastDrink=null;if(x)d.water[date]=x;else delete d.water[date];return commit()}
    case 'set':{
     let targets={}
     for(let [i,k] of [...labels,'Water'].entries()){if(!i&&!db.pulse?.adult)continue;let x=read('tg'+i);if(x===null)continue;if(!(x>0&&x<=100000))return error('Enter a positive '+k+' value or leave it blank.');targets[k]=x}
@@ -293,8 +385,15 @@ const diary=(()=>{
     d.custom.unshift(f);return commit()
    }
    case 'add':limit=40;group=groups[n];index=null
-    openBox(group,back()+'<input type="search" id="fdSearch" placeholder="Search foods and Kitchen recipes" aria-label="Search food">'+(globalThis.StrideAndroid?.foodPhoto?B('mobile:image','Food photo','primary'):'')+tap('fast','Quick log')+tap('remote','Barcode & USDA')+tap('new','+ Custom food')+B('mobile:import','Import Indian foods or CSV','secondary')+'<small>Generic estimates. Search or scroll to show more. Diary entries do not change your pantry.</small><div id="fdHits"></div>');return search()
-   case 'pick':{let f=foodList()[n];return portion(f,['oil','salt','sugar'].includes(f.key)?1:f.size)}
+    openBox(group,'<input type="search" id="fdSearch" placeholder="Search foods and Kitchen recipes" aria-label="Search food"><div class="fdAddTools">'+(globalThis.StrideAndroid?.foodPhoto?B('mobile:image','Food photo','primary'):'')+tap('fast','Quick log')+(d.entries.some(e=>e.day<date)||db.meals.some(e=>e.day<date)?tap('repeat','Repeat meal'):'')+tap('remote','Barcode & USDA')+tap('new','+ Custom food')+B('mobile:import','Import foods','secondary')+'</div><small>Nutrition values are estimates. Diary entries leave your pantry unchanged.</small><div id="fdHits"></div>');return search()
+   case 'multiply':if(selected&&$('fdQ')){
+    const amount=presetUnit(selected)*n/2
+    if(amount>100000)return error('Amount exceeds 100000.')
+    $('fdQ').value=Number(amount.toFixed(6));preview()
+    moveUI($('fdPreview'),[{opacity:.35,translate:'0 4px'},{opacity:1,translate:'0 0'}],180)
+   }return
+   case 'recent':{const e=d.entries[n];if(!e)return search();index=null;return portion(e.food,e.q)}
+   case 'pick':{let f=foodList()[n];return portion(f,presetUnit(f))}
    case 'new':return openBox('Custom food',back()+'<label>Name<input id="fdName" maxlength="80"></label><label>Label unit<select id="fdUnit"><option>g</option><option>ml</option><option>serving</option><option>piece</option></select></label>'+input('fdSize','Label amount',100)+'<small>Enter values for the amount above. Energy and macros are required. Leave missing nutrients blank.</small><div class="fdFields">'+labels.map((s,i)=>input('nv'+i,title(s)+' ('+units[i]+')')).join('')+'</div>'+tap('create','Save food and choose portion','primary')+ending)
    case 'create':{
     let f={name:$('fdName').value.trim(),unit:$('fdUnit').value,size:read('fdSize'),v:labels.map((_,i)=>read('nv'+i))}
@@ -308,7 +407,14 @@ const diary=(()=>{
     if(index===null)d.entries.push(e);else d.entries[index]=e
     return commit()
    }
-   case 'delete':d.entries.splice(index,1);return commit()
+   case 'repeat':return repeatMeal()
+   case 'applyCopy':return applyCopy(d)
+   case 'undoEdit':return undoEdit(d)
+   case 'delete':{
+    if(!Number.isInteger(index)||!d.entries[index])return
+    const removed=d.entries.splice(index,1)[0]
+    return commit({d,date,start:index,removed,label:'Removed '+removed.food.name})
+   }
    case 'linked':return openBox('Kitchen serving',back()+'<h3>'+esc(recipes[db.meals[n].idx][0])+'</h3>'+choose(db.meals[n].group)+tap('assign:'+n,'Assign to meal','primary')+'<small>Removing this serving also undoes its pantry deduction where applicable.</small>'+tap('undo:'+n,'Remove Kitchen serving'))
    case 'assign':db.meals[n].group=$('fdGroup').value;return commit()
    case 'undo':undoMeal(n);return home()
@@ -316,13 +422,16 @@ const diary=(()=>{
  }
  document.addEventListener('input',e=>{if(e.target.id==='fdSearch'){limit=40;search()}if(e.target.id==='fdQ')preview()})
  document.addEventListener('change',e=>{
-  if(e.target.id==='fdDate'&&validDate(e.target.value)){date=e.target.value;home()}
+  if(e.target.id==='fdDate'&&validDate(e.target.value)){date=e.target.value;home(diaryView)}
+  if(e.target.id==='copyDay')mealChoices()
+  if(e.target.id==='copyFrom')copyChoices()
+  if(e.target.dataset?.portion!=null)updateCopy()
   if(e.target.id==='fdTrend'){reportIndex=+e.target.value;home('week')}
  })
  function photoSearch(name){handle('add',Math.max(0,groups.indexOf(group)));$('fdSearch').value=name;search()}
- const capture=()=>({date,group,selected,index,limit,reportIndex,pending,online})
- function resume(v){if(v)({date,group,selected,index,limit,reportIndex,pending,online}=v)}
+ const capture=()=>({date,group,selected,index,limit,reportIndex,pending,online,diaryView,repeatList})
+ function resume(v){if(v)({date,group,selected,index,limit,reportIndex,pending,online,diaryView,repeatList}=v)}
  // Use the same per-serving amount in searches, baskets and the diary.
  const recipeProtein=Object.freeze(dishes().map(f=>f.v[1]))
- return {recipeProtein,capture,resume,refreshSearch:search,labels,units,household,photoSearch,parse,off,usda,handle,tile,valid,rows,values,sum,dishes}
+ return {clearDrinkUndo(){lastDrink=null},recipeProtein,capture,resume,refreshSearch:search,labels,units,household,photoSearch,parse,off,usda,handle,tile,valid,rows,values,sum,dishes}
 })()

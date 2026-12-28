@@ -125,7 +125,7 @@ async function cloudAction(action){
  follow(result[0]);message='Saved to Supabase.'
  }else if(action==='pull'&&cloudCopy&&!writeBlocked){
  const next=readBackup(JSON.stringify(cloudCopy.payload))
- try{initGym(next);localStorage.setItem('stride.v1',JSON.stringify(next))}catch{initGym(db);throw Error('Restore failed. Check your device storage.')}
+ try{initGym(next);persistLocal(next)}catch{initGym(db);throw Error('Restore failed. Check your device storage.')}
  panels.close();mobile.reset();db=next;storage=true;fuelMode=db.f.pantryOnly?'Pantry only':'Budget';mealQuery='';mealType='All'
  follow(cloudCopy);go('Today');notice('Cloud backup restored');return
  }
@@ -169,7 +169,7 @@ async function syncTick(background=false){
    if(db.active||modal.open||base!==syncBase||local!==fingerprint(db)||document.activeElement?.matches?.('input,textarea,select'))return
    row=rows[0]
    const next=readBackup(JSON.stringify(row.payload))
-   try{initGym(next);localStorage.setItem('stride.v1',JSON.stringify(next))}catch{initGym(db);throw Error('Storage unavailable')}
+   try{initGym(next);persistLocal(next)}catch{initGym(db);throw Error('Storage unavailable')}
    panels.close();mobile.reset();db=next;fuelMode=db.f.pantryOnly?'Pantry only':'Budget';storage=true;render();notice('Updated from Supabase')
   }
   if(base===syncBase)follow(row)

@@ -27,7 +27,15 @@ const test=()=>{
  if(model.height!==820)throw Error('Full model not loaded')
  model.redraw(true)
  if(model.height!==368)throw Error('Rotation preview')
+const litPixels=el=>{const a=el.getContext('2d').getImageData(0,0,el.width,el.height).data
+ let visible=0,lit=0
+ for(let i=0;i<a.length;i+=4)if(a[i+3]>0){visible++;if(a[i]+a[i+1]+a[i+2]>90)lit++}
+ if(visible<500||lit<visible*.75)throw Error('Invisible rotation preview '+lit+'/'+visible)
+ }
+ litPixels(model)
+ 
  model.redraw()
+ litPixels(model)
  const artBox=document.querySelector('.air')
  if(!artBox||artBox.dataset.running!=='1')throw Error('No atmosphere')
  const pixels=()=>model.getContext('2d').getImageData(0,0,model.width,model.height).data.reduce((a,v,i)=>i%4===3?a+v:a,0)

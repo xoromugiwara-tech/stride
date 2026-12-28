@@ -221,3 +221,297 @@ body .grid .programView .between h2{font:italic 700 2rem/1 Barlow;text-transform
 }
 @media(prefers-reduced-motion:no-preference){body[data-motion=on] .weekBars em{animation:fillSet .4s var(--press)}}
 @keyframes fillSet{from{transform:scaleY(.05)}to{transform:scaleY(1)}}
+
+/* Stride, training instruments */
+body main .page.between{display:flex;justify-content:space-between}
+body main .page>div:first-of-type{padding-left:0}
+body main .page{align-items:center;gap:12px}
+body main .page>div{flex:1;min-width:0}
+body main .page p{margin-top:4px}
+body main .page h1{line-height:.96;font-size:clamp(2.75rem,5vw,4.8rem)}
+body main .page:has(+.activeGrid) h1{font-size:1.8rem}
+body main .page:has(+.activeGrid) p{font-size:.91rem;color:var(--muted)}
+body main :is(.card,.anatomy,.weekPlot,.todaySupport){box-shadow:0 2px 3px #08070a04,0 7px 25px -18px #17131320}
+body main .schedule .rail .slot.current{color:#131212;background:#ff7735;border-radius:15px}
+body main .schedule .rail .slot.current :is(i,svg){background-color:transparent;color:#121212}
+body main .schedule .rail .slot.current.training i{background:#191717}
+body .schedule .slot.current b{font-size:1.22rem}
+body .desk .todaySupport .pulseTile{gap:5px}
+body .desk .todaySupport .pulseTile b{font-size:1.15rem}
+body main .desk .roster .row .prescription{font-size:.9rem;background:none;font-weight:750}
+body main .desk .roster .row .serial{font-weight:700;color:var(--muted)}
+main .desk .sheet .launch button.primary{border-radius:15px;box-shadow:inset 0 1px 0 #ffffff40,0 5px 18px #c133001a}
+body .desk .sheet .launch .secondary{border-radius:15px}
+body .panelHead{backdrop-filter:blur(20px)}
+body .preferences{border-block:1px solid var(--line);padding:0}
+body .preferences+.preferences{border-top:0;margin-top:-10px}
+body .preferences summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;min-height:46px;font-size:.94rem;font-weight:750}
+.preferences summary:after{content:'+';color:var(--light);font-size:1.25rem}
+.preferences[open] summary:after{content:'−'}
+.prefStack{display:grid;gap:14px;padding:4px 0 16px}
+body dialog#modal .pad:has(.setupGrid){gap:13px}
+body dialog#modal .firstStride{padding:19px}
+body dialog#modal .firstStride p{margin-top:7px;font-size:.82rem}
+body dialog#modal .pad:has(.setupGrid) .field{font-size:.81rem;min-width:0}
+body dialog#modal .pad:has(.setupGrid) :is(select,input:not([type=checkbox])){padding-inline:10px;font-size:.91rem;font-weight:650;min-height:44px}
+body dialog .week#days{margin:8px 0;gap:4px}
+body dialog #days .day{padding-inline:0;min-height:42px}
+body dialog #days.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+body dialog #days .day{display:grid;place-items:center;min-width:0;padding:0;border-radius:10px;background:var(--bg);color:var(--ink)}
+body dialog #days .day.now{color:#161311;background:#ff7735;border-color:transparent}
+html body dialog #days .day b{min-width:0;display:block;padding:0;font-size:.82rem;width:auto;height:auto;line-height:1.2;background:none;color:inherit;border:none}
+body dialog .pad:has(.setupGrid) [data-do=savePlan]{position:sticky;bottom:4px;z-index:2;box-shadow:0 0 0 5px var(--card),0 7px 22px #0003}
+html body .setDesk.card.panel{border-radius:18px;overflow:hidden}
+body main .setDesk .currentLift{padding-bottom:9px}
+body main .setDesk .stepBtn{touch-action:manipulation}
+@media(max-width:360px){body main .page.between h1{font-size:2.28rem}body main .page.between:has(+.activeGrid) h1{font-size:1.65rem}}
+
+body dialog #dayHint{font-size:.78rem}
+body .prefStack input[type=checkbox]{accent-color:var(--a)}
+main .setDesk{overflow:hidden;--edge:20px;padding:var(--edge);gap:13px}
+main .setDial{background:radial-gradient(ellipse at 112% 180%,#773519,transparent 62%),linear-gradient(130deg,#161618,#202023);margin:calc(-1 * var(--edge)) calc(-1 * var(--edge)) 0;padding:14px var(--edge) 16px;color:#fff}
+main .setDial .clock{font:italic 700 2.45rem/1 Barlow;letter-spacing:.01em}
+main .setDial small{color:#dededc;font-size:.8rem}
+main .setDial button.text{color:#ff9460;padding:7px 9px;background:#ffffff0e;min-height:34px;border-radius:8px}
+main .setDial .bar{background:#ffffff29;border-radius:4px;height:6px;margin:13px 0 9px}
+main .setDial .bar i{background:#ff762f;border-radius:4px}
+main .setDesk .sessionTitle{font:italic 700 clamp(1.85rem,4vw,3rem)/1 Barlow;overflow-wrap:anywhere}
+main .setDesk .targetSet{margin:0;font-size:1.02rem}
+main .setDesk .targetSet+small{margin-top:-7px;line-height:1.45}
+main .setDesk .entryStrip{align-items:end;gap:10px}
+main .setDesk .stepEntry{position:relative;min-width:0}
+main .setDesk .stepEntry:only-child{grid-column:1/-1}
+main .setDesk .stepEntry input{padding:0 34px;text-align:center;min-height:54px;font-size:1.24rem;font-weight:800;border-radius:13px;background:var(--bg);border:1px solid transparent;appearance:textfield;font-variant-numeric:tabular-nums}
+.stepEntry input::-webkit-inner-spin-button,.stepEntry input::-webkit-outer-spin-button{-webkit-appearance:none}
+.stepEntry .stepBtn{position:absolute;left:0;bottom:0;width:37px;height:54px;padding:0;color:var(--light);font-size:1.4rem;line-height:1;font-weight:600}
+.stepEntry .stepBtn:last-child{left:auto;right:0}
+main .setDesk #rest:not([hidden]){margin:-13px calc(-1 * var(--edge)) 0;background:#ff712421}
+main .setDesk #rest .rest{margin:0;border-radius:0;background:none;color:var(--ink);padding:7px var(--edge)}
+body main .setDesk #rest .text{color:var(--light)}
+main .setDesk .primary{min-height:54px;border-radius:14px}
+main .setDesk .fields select{border-radius:12px}
+main .kitHead{display:flex;align-items:center;justify-content:space-between;min-height:76px}
+main .kitHead .object3{width:105px;height:auto;margin:-14px -2px -9px 0}
+main .stack:has(>.toolsProgress)>.three:has(.awardScene){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0 0 21px;background:radial-gradient(ellipse at 90% 0%,#56311e 0,transparent 53%),linear-gradient(135deg,#111113,#202022);overflow:hidden}
+.awardScene{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:0 20px 7px;min-height:92px;position:relative}
+.awardScene span{font:italic 700 clamp(2.4rem,4vw,3.5rem)/1 Barlow;letter-spacing:-.02em;text-transform:uppercase}
+.awardScene .object3{width:104px;height:auto;order:2;margin:-4px -7px -2px 0;filter:drop-shadow(0 12px 10px #06040377)}
+main .stack:has(>.toolsProgress)>.three .awardScene+.card .stat{color:#ff8747}
+main .stack:has(>.toolsProgress)>.three .card{padding:0 19px}
+body main .drinkDock{display:flex;align-items:center;gap:12px;padding:6px 16px 6px 9px;background:var(--card);border-radius:0 0 18px 18px;border-top:1px solid var(--rule);margin-top:0}
+body main .fuelMetrics{border-radius:0;margin-bottom:0}
+.drinkDock .object3{width:61px;height:auto;flex:none;filter:drop-shadow(0 6px 6px #09080636)}
+.drinkDock>div{flex:1;min-width:0}
+.drinkDock small,.drinkDock b{display:block}
+.drinkDock b{font-size:1.15rem;font-weight:800;letter-spacing:-.03em}
+.drinkDock button.sip{background:var(--ink);color:var(--card);border-radius:12px;font-weight:750;padding:11px 14px;min-height:44px}
+.drinkDock button.text{font-size:.85rem}
+@media(max-width:760px){
+ body main .page{margin:6px 0 18px}
+ body main .page h1{font-size:2.75rem}
+ body main .page p{font-size:.87rem}
+ main .setDesk{--edge:16px}
+ body main .stack:has(>.toolsProgress)>.three .card{padding:0 14px}
+ body .awardScene{padding-left:14px}
+ main .desk .sheet .workname{margin-bottom:34px}
+ main .desk .sheet .launch button.primary{height:55px}
+}
+@media(max-width:370px){
+ body main .drinkDock{gap:6px;padding-right:10px}
+ .drinkDock .object3{width:43px}
+ .drinkDock small{font-size:.74rem}
+ .drinkDock b{font-size:1rem}
+ .drinkDock button.sip{font-size:.8rem;padding-inline:10px}
+ main .setDesk .entryStrip{grid-template-columns:1fr}
+ body dialog#modal .pad:has(.setupGrid) .fields{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:no-preference){
+ body[data-motion=on] :is(.stepBtn,.sip,.day,.slot,.zone,.chip,.text){transition:scale .19s var(--press),background-color .2s,color .2s}
+ body[data-motion=on] :is(.stepBtn,.sip,.day,.slot,.zone,.chip,.text):active{scale:.93}
+ body[data-motion=on] .setDesk #rest:not([hidden]){animation:restSlide .32s var(--press)}
+ body[data-motion=on] .preferences[open]>:not(summary){animation:restSlide .24s var(--press)}
+ @keyframes restSlide{from{opacity:.2;translate:0 -5px}to{opacity:1;translate:0 0}}
+}
+
+body .shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}
+body .shortcuts .jumpchip:first-child:nth-last-child(odd){grid-column:1 / -1;flex-direction:row;justify-content:flex-start;background:var(--ink);color:var(--card);font-size:1rem}
+body .shortcuts .jumpchip:first-child:nth-last-child(odd) i{background:var(--a);color:#151515}
+body main .page:has(+.activeGrid) p{display:block}
+body main .setDesk .entryStrip input:focus{outline:2px solid var(--light);outline-offset:1px}
+body main .setDesk .stepBtn:focus-visible{outline-offset:-4px}
+
+main .setDesk .intervalStart{display:flex;align-items:center;justify-content:center;gap:9px;padding:11px;font-weight:730;border:1px solid var(--rule);font-size:.92rem;min-height:46px;border-radius:13px;color:var(--ink)}
+main .setDesk .intervalStart svg{width:20px;height:20px;color:var(--light)}
+main .setDesk .intervalFace{display:flex;align-items:center;gap:10px;background:#171719;border-radius:16px;color:white;padding:13px}
+.intervalFace .timeWheel{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#ff7638 var(--elapsed,0deg),#404044 0);box-shadow:inset 0 1px 2px #fffa,0 4px 9px #0003}
+.intervalFace .timeWheel i{display:block;width:74%;height:74%;border-radius:50%;background:radial-gradient(circle at 37% 15%,#464649,#121214 80%);box-shadow:inset 0 1px 1px #ffffff73,0 1px 2px #0009}
+.intervalFace .elapsedOut{flex:1;min-width:0}
+main .setDesk .intervalFace small{font-weight:650;display:block;color:#ddd;font-size:.71rem;line-height:1.2}
+main .setDesk .intervalFace strong{font:italic 700 2rem/1 Barlow;font-variant-numeric:tabular-nums}
+main .setDesk .intervalFace .text{color:#eee;font-size:.84rem;min-height:44px}
+main .setDesk .holdStop{background:var(--a);font-weight:740;color:#161415;min-height:44px;padding:10px 14px;border-radius:11px}
+main .setDesk :is(.holdStop,#rest)[hidden]{display:none}
+main .setDesk :disabled{opacity:.52;cursor:default}
+main .setDesk #restFill{display:block;transform-origin:left;height:3px;background:linear-gradient(90deg,#ff7937,#ff530a)}
+main .setDesk #rest{position:relative}
+@media(max-width:365px){main .setDesk .intervalFace{gap:7px;padding:8px}.intervalFace .timeWheel{width:33px;height:33px}main .setDesk .holdStop{font-size:.81rem;padding-inline:10px}}
+@media(prefers-reduced-motion:no-preference){body[data-motion=on] #restFill{transition:transform .35s linear}}
+
+body .desk .sheet .launch .secondary[data-do=begin],body .desk .sheet .launch .secondary[data-do^="date:"]{width:auto;max-width:42%;min-width:88px;padding-inline:16px;color:#fff;border:1px solid #ffffff55;white-space:nowrap;font-size:.85rem;background:#141414b5}
+main .roster .logLink .serial svg{width:20px;color:var(--light)}
+main .roster .logLink small{line-height:1.6;overflow-wrap:anywhere}
+body .roster .logLink .grow{min-width:0;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:360px){
+ body .desk .sheet .launch .secondary[data-do=begin]{min-width:74px;padding-inline:8px;font-size:.77rem}
+ body .desk .sheet .launch .primary{font-size:.89rem;padding-inline:12px}
+}
+
+body main .turnMonth{display:grid;align-items:center;text-align:center;grid-template-columns:44px 1fr 44px;margin:7px 0 10px;font-size:1rem}
+body main .turnMonth button{min-height:44px;display:grid;place-items:center;color:var(--ink);background:var(--bg);border-radius:50%}
+body main .turnMonth button:first-child svg{rotate:180deg}
+body main .turnMonth button:disabled{opacity:.35;cursor:default}
+.monthCells{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;align-items:center}
+.monthCells>span{text-align:center;font-size:.75rem;color:var(--muted);font-weight:700;margin:6px 0}
+.monthCells button.calSlot{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--bg);border-radius:11px;min-width:0;height:48px;font-size:.85rem;padding:0;color:var(--ink);font-variant-numeric:tabular-nums}
+.monthCells button.calSlot.hasLog{background:var(--a);color:#131212}
+.monthCells button.calSlot.isToday{box-shadow:inset 0 0 0 2px var(--ink)}
+.calSlot em{font-size:.7rem;font-weight:650;font-style:normal;line-height:1}
+.monthCells button:disabled{opacity:.35;cursor:default}
+.monthFoot{margin:13px 0 0}
+main #historyFilter{font-size:1rem;margin:14px 0 6px}
+main #historyList .grow{overflow-wrap:anywhere;min-width:0}
+@media(max-width:370px){.monthCells{gap:3px}.monthCells button.calSlot{border-radius:8px}.monthCells>span{font-size:.68rem}}
+@media(hover:hover){.monthCells button.calSlot:not(:disabled):hover{box-shadow:inset 0 0 0 2px var(--light)}}
+body main .toolsProgress + .accountLink{border:1px solid var(--line);padding-block:10px}
+
+
+/* Kitchen list */
+body main .fuelgrid .finder{background:var(--card);border-radius:18px;padding:16px;display:grid;gap:10px;position:static}
+body .fuelgrid .finder input{border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:.93rem}
+body .fuelgrid .finder .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+body .fuelgrid .finder .tabs button{min-height:42px}
+body .prepTabs{display:flex;flex-wrap:wrap;gap:6px}
+body .prepTabs button.chip{flex:1 0 auto;padding:8px 5px;background:none;color:var(--muted);border:none;border-bottom:2px solid var(--rule);border-radius:0;font-size:.82rem}
+body .prepTabs button.chip.sel{color:var(--ink);border-color:var(--a)}
+#results{scroll-margin-top:76px}
+.matchSummary{padding:6px}
+body main .matchSummary h2{font:italic 700 2.2rem/1 Barlow;text-transform:uppercase}
+.matchSummary p{font-weight:740;color:var(--ink);margin:6px 0}
+.matchSummary small{line-height:1.5}
+.matchList{background:var(--card);border-radius:18px;overflow:hidden;padding:0 17px}
+main button.matchRow{display:grid;grid-template-columns:minmax(0,1fr) auto 16px;align-items:center;gap:10px;padding:18px 0;width:100%;border-radius:0;color:var(--ink);text-align:left}
+.matchRow+.matchRow{border-top:1px solid var(--line)}
+.matchRow>svg{width:15px;color:var(--muted)}
+.matchRow .matchInfo b{font-size:1rem;font-weight:760;line-height:1.38;overflow-wrap:anywhere;display:block}
+.matchRow small{display:block;font-size:.78rem;font-weight:570;margin-top:5px}
+.matchRow .matchInfo svg{width:14px;height:14px;display:inline;vertical-align:-2px;margin-right:4px}
+.matchBill{text-align:right;max-width:112px;overflow-wrap:anywhere}
+.matchBill b{font-size:1.05rem;font-weight:800}
+.matchBill small{font-size:.73rem}
+.matchList .matchRow:active{background:var(--bg)}
+html body main .matchList .matchRow:focus-visible{outline-offset:-3px}
+.cookParts{display:grid;gap:12px}
+.cookParts section{border-radius:16px;padding:15px;background:var(--bg)}
+body .cookParts h3::first-letter{text-transform:uppercase}
+.cookParts section>small{display:block;margin:7px 0 11px;font-weight:700}
+body dialog#modal .cookParts section p{margin:0;font-size:.9rem;line-height:1.55}
+.portionButtons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+body dialog .portionButtons .chip{padding:8px 3px;font-size:.79rem;overflow-wrap:anywhere;min-height:42px;white-space:normal}
+@media(max-width:370px){
+ .matchList{padding-inline:14px}
+ main button.matchRow{grid-template-columns:minmax(0,1fr) 83px;gap:8px}
+ .matchRow>svg{display:none}
+ .portionButtons{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body .prepTabs button.chip{font-size:.74rem}
+}
+
+body .fuelgrid .finder .tabs button.chip{padding:5px 2px;font-size:.81rem}
+body .saveDish{display:flex;gap:8px;min-height:44px;align-items:center;font-size:.95rem;font-weight:720;color:var(--light);background:var(--bg);border-radius:12px}
+body .saveDish svg{width:19px}
+.fdAddTools,.fdRecents>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+body dialog#modal .fdAddTools button.secondary{font-size:.8rem;min-height:44px;padding:8px 5px}
+body dialog#modal .fdRecents{padding-bottom:16px}
+body dialog#modal .fdRecents h3{font-size:.92rem;margin:0 0 10px}
+body dialog#modal .recentItem{min-height:54px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;gap:5px;background:var(--bg);padding:12px;font-weight:740;border-radius:12px;line-height:1.3;font-size:.85rem;overflow-wrap:anywhere;white-space:normal}
+body dialog#modal .recentItem small{font-weight:540;font-size:.77rem}
+body dialog#modal #fdSearch{position:sticky;top:0;z-index:1;background:var(--card)}
+@media(max-width:360px){body .fuelgrid .finder .tabs button.chip{font-size:.745rem}}
+
+body dialog .transfer summary{display:block;color:var(--light);cursor:pointer;font-weight:720;padding:9px 0;font-size:.88rem}
+body .transfer .restoreInput{margin:12px 0}
+body .restoreInput input[type=file]{width:100%;min-width:0;overflow:hidden}
+body .restoreInput input::file-selector-button{border:none;background:var(--ink);color:var(--card);padding:10px;border-radius:9px;margin-right:10px}
+body .restoreInfo{padding:20px;border-radius:17px;background:linear-gradient(135deg,#151516 50%,#492919);color:white}
+body dialog .restoreInfo>small{color:#ff995e}
+body .restoreInfo>h3{margin:7px 0 20px;overflow-wrap:anywhere;font-size:1.45rem}
+.restoreInfo>div{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.restoreInfo span{color:#ddd;font-size:.82rem}
+.restoreInfo b{display:block;font:italic 700 1.9rem/1.1 Barlow;color:white}
+
+body dialog .matchHead{min-height:44px}
+body dialog [data-do=favorites][aria-pressed=true]{background:var(--ink);color:var(--card);border-radius:10px;padding:8px 12px}
+body dialog .pinToggle.square{height:43px;width:43px;background:none;border:1px solid var(--rule);font-size:1.35rem}
+body dialog .pinToggle.pinned{background:var(--a);color:#121213;border-color:var(--a)}
+body dialog #matches .row button.grow{line-height:1.4;min-width:0;overflow-wrap:anywhere}
+body dialog #matches .row button.grow small{margin:4px 0 0;font-size:.78rem}
+
+.mvStage{overflow:hidden;background:radial-gradient(ellipse at 45% 40%,#333539,#121316 82%);border-radius:19px;color:#fff;box-shadow:inset 0 1px #ffffff24}
+.mvStage #poseDemo{display:block;width:100%;height:clamp(164px,26vh,225px);margin:4px auto}
+.mvControls{display:flex;align-items:center;gap:8px;padding:1px 7px 3px;border-top:1px solid #ffffff14;background:#ffffff06}
+.mvStage .mvControls button{display:grid;place-items:center;border:none;box-shadow:none;background:none;color:white;font-size:14px;min-height:44px;padding:0;width:56px}
+.mvStage .mvControls button:last-child{width:44px;font:600 16px system-ui}
+.mvStage input#poseSeek{flex:1;min-width:0;width:0;padding:0;appearance:none;border:none;background:transparent;border-radius:0;cursor:pointer;box-shadow:none;height:42px;min-height:42px;margin:0;accent-color:#ff7027}
+#poseSeek::-webkit-slider-runnable-track{height:4px;border-radius:8px;background:linear-gradient(90deg,#ff7027 var(--position,0%),#56575a var(--position,0%))}
+#poseSeek::-webkit-slider-thumb{appearance:none;background:white;width:15px;height:15px;border-radius:50%;margin-top:-5.5px;box-shadow:0 1px 6px #0007}
+.mvStage :focus-visible{outline:2px solid #ff8e48;outline-offset:-2px}
+
+.mvStage #poseDemo.mvWide{height:clamp(142px,21vh,196px)}
+
+.setReceipt{display:grid;padding:0 13px;border:1px solid var(--line);border-radius:16px}
+.setReceipt>header,.setReceipt>div{position:static;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0;background:none;color:inherit}
+.setReceipt>header{font-size:14px}
+.setReceipt>div{border-top:1px solid var(--line)}
+.setReceipt .setCorrection{display:flex;align-items:center;flex:1;gap:10px;text-align:left;font-size:14px;font-weight:700;padding:9px 0;min-height:52px;background:none;box-shadow:none;border:none;color:inherit}
+.setReceipt .setCorrection i{font:italic 700 18px Barlow,system-ui;opacity:.65}
+.setReceipt .setCorrection svg{width:15px;height:15px;flex-shrink:0;opacity:.64}
+.setReceipt .setCorrection:hover svg{opacity:1;color:var(--accent)}
+.setReceipt .text{padding:0 6px}
+
+.setReceipt .setCorrection small{display:block;font-weight:550;line-height:1.5}.setReceipt .setCorrection svg{margin-left:auto}
+
+.trendCard{margin-top:14px;display:grid;gap:7px}
+.trendCard .pointValue{display:block;line-height:1.3;margin-top:4px;font-variant-numeric:tabular-nums}
+.trendCard .pointIndex{font-variant-numeric:tabular-nums}
+.trendScene{position:relative;border-radius:12px;touch-action:pan-y}
+.trendScene .plot{display:block;width:100%;height:auto;aspect-ratio:340/110}
+.trendScene input.trendSeek{position:absolute;inset:0;opacity:.001;border:0;border-radius:0;padding:0;margin:0;width:100%;height:100%;min-height:0;cursor:ew-resize;touch-action:pan-y}
+.trendScene:has(:focus-visible){outline:2px solid #fe7725;outline-offset:2px}
+.scaleRow{border-top:1px solid var(--line)}
+.scaleRow .scaleEdit{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:1;padding:10px 0;text-align:left;color:inherit;border:none;box-shadow:none;background:transparent;font-size:14px;min-height:50px}
+.scaleRow .scaleEdit svg{width:16px;height:16px;opacity:.6;flex-shrink:0}
+.scaleRow .scaleEdit b{margin-left:auto}
+@media(prefers-reduced-motion:no-preference){.trendScene .pointFocus{transition:transform 80ms ease-out}.trendScene .pointFocus circle{transition:cy 80ms ease-out}}
+
+main .setDial{position:relative;isolation:isolate;container-type:inline-size;padding-right:var(--edge);background:radial-gradient(ellipse at 98% 130%,#843a18 0%,transparent 62%),linear-gradient(112deg,#131314,#242326)}
+main .setDial>div{margin-right:clamp(96px,25cqw,120px)}
+main .setDial canvas.object3{position:absolute;right:8px;top:50%;transform:translateY(-51%);width:clamp(96px,26cqw,123px);height:auto;filter:drop-shadow(1px 9px 6px #0008);pointer-events:none}
+main .setDial .clock{font-variant-numeric:tabular-nums}
+@container (max-width:350px){
+ main .setDial>div{margin-right:78px}
+ main .setDial canvas.object3{width:88px;right:3px}
+ main .setDial>.between{align-items:flex-start;flex-direction:column;gap:6px}
+ main .setDial>.between b{font-size:.86rem;font-weight:650}
+ main .setDial .bar{margin:8px 0}
+ main .setDial .clock{font-size:2rem}
+ main .setDial .flex{gap:7px;flex-wrap:wrap}
+}
+@container (min-width:351px) and (max-width:420px){
+ main .setDial .clock{font-size:2rem}
+ main .setDial>.between b{font-size:.83rem}
+}
+
+.diaryUndo,#copyItems .copyPortion{display:flex;align-items:center;gap:10px;justify-content:space-between;min-height:52px;border-bottom:1px solid var(--line);padding:9px 0;font-size:14px}
+.diaryUndo b,#copyItems .copyPortion span{overflow-wrap:anywhere;min-width:0;flex:1}
+#copyItems .copyPortion input{width:21px;min-height:21px;height:21px;flex:none;accent-color:#ff7025}
+#copyItems .copyPortion small{display:block;padding-top:4px}
+#copySummary{font-weight:700;font-size:14px}

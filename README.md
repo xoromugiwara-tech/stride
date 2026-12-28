@@ -1,4 +1,16 @@
-# Stride 3.5 — Navigation and help
+# Stride 3.9.0
+
+## Running Stride
+
+Run `npm start` with Node 20 or newer, or run `npm run pack` and open the generated Stride-Spatial.html offline. The Android project bundles the same files from dist. Download the Stride-Android artifact from a successful Stride build for a debug APK. Different debug signing keys can prevent an in-place update. Export a full backup from Progress before replacing any installation. Review and restore that JSON file on the welcome screen.
+
+## Changes in 3.9
+
+The muscle map stays visible during rotation. Movement guides support pause, position and half speed. Workout logging includes a stopwatch, timed sets and corrections. Progress charts support touch inspection. The diary can repeat earlier meals and undo a copy or deletion. Device storage checks guard against overwrites from stale windows.
+
+The browser suites accept the packed HTML and a Chromium executable as arguments. Run diary-browser.cjs, studio-browser.cjs, resume-browser.cjs, motion-browser.cjs and nutrition-browser.cjs with Node. They use isolated profiles and sample data.
+
+## Earlier offline builds
 
 Open Stride-Sync.html for the standalone app or extract the full project and run Start-Stride.cmd on Windows. Import an existing JSON backup from Progress if switching browser origins. Export before replacing data. No APK is bundled.
 

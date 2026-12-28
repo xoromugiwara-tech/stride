@@ -126,14 +126,35 @@ function muscleSummary(history,now){
  return z
 }
 function estimatedRest(t){return t.last===null?'No logs':t.last>=7?'7+ days ago':t.load>=3?'High recent load':t.load>=1?'Moderate load':'Light load'}
-function chart(series,label){
+// Horizontal spacing is by entry so separate sessions on one date stay selectable.
+let chartKey=0
+function chart(series,label,minRange=0){
  if(!series.length)return '<p class="space">No entries yet. Your next log will appear here.</p>'
- let a=series.slice(-30),vs=a.map(v=>v[1]),lo=Math.min(...vs),hi=Math.max(...vs),coords=a.map((p,i)=>[a.length===1?170:10+i/(a.length-1)*320,hi===lo?55:94-(p[1]-lo)/(hi-lo)*80])
- const points=coords.map(c=>c.join(',')).join(' ')
- return '<div class="between space"><strong class="stat">'+vs.at(-1)+' '+label+'</strong><small>Peak '+hi+' '+label+'</small></div><svg class="plot" viewBox="0 0 340 110" aria-label="Trend"><path d="M10 15H330M10 55H330M10 95H330" stroke="#2c25252b" stroke-dasharray="4 5"/><polygon points="'+coords[0][0]+',104 '+points+' '+coords.at(-1)[0]+',104" fill="#fa522319"/><polyline stroke="#e4471e" stroke-width="3" points="'+points+'" fill="none" stroke-linejoin="round"/>'+coords.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="3.8" fill="#8b361c"><title>'+short(a[i][0])+' · '+vs[i]+' '+label+'</title></circle>').join('')+'</svg><div class="between"><small>'+short(a[0][0])+'</small><small>'+short(a.at(-1)[0])+'</small></div>'
+ const a=series.slice(-30),vs=a.map(v=>v[1]),lo=Math.min(...vs),hi=Math.max(...vs),n=a.length,last=n-1
+ const range=Math.max(minRange,hi-lo)
+ const x=i=>n===1?170:10+320*i/last,y=v=>range===0?55:55-(v-(hi+lo)/2)/range*78
+ const points=vs.map((v,i)=>x(i)+','+y(v)).join(' '),key='area'+(++chartKey)
+ const date=i=>pretty(a[i][0],{day:'numeric',month:'short',year:'numeric'})
+ const description=i=>date(i)+' · '+vs[i]+' '+label
+ const dots=a.map(([d,v],i)=>'<circle cx="'+x(i)+'" cy="'+y(v)+'" r="'+(n>18?2.4:3.5)+'" data-date="'+esc(date(i))+'" data-reading="'+esc(v+' '+label)+'"/>').join('')
+ const stroke='<polyline stroke="#ff7025" stroke-width="2.8" points="'+points+'" fill="none" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'
+ const graph='<svg class="plot" aria-hidden="true" viewBox="0 0 340 110" preserveAspectRatio="none"><defs><linearGradient id="'+key+'" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#ff7422" stop-opacity=".28"/><stop offset="1" stop-color="#ff7422" stop-opacity=".015"/></linearGradient></defs><path d="M10 16H330M10 55H330M10 94H330" stroke="currentColor" stroke-opacity=".16" stroke-dasharray="3 4"/><polygon points="'+x(0)+',104 '+points+' '+x(last)+',104" fill="url(#'+key+')"/>'+stroke+'<g fill="#fb7022">'+dots+'</g><g class="pointFocus" transform="translate('+x(last)+' 0)"><path d="M0 7V104" stroke="#fb7022" stroke-dasharray="3 3"/><circle cy="'+y(vs[last])+'" r="7" stroke="#ff7320" stroke-width="3" fill="white"/></g></svg>'
+ const select=n<2?'':'<input type="range" aria-label="Inspect logged entries" aria-valuetext="'+esc(description(last))+'" class="trendSeek" min="0" max="'+last+'" value="'+last+'">'
+ return '<section class="trendCard"><div class="between"><div><small class="pointDate">'+esc(date(last))+'</small><strong class="stat pointValue">'+vs[last]+' '+esc(label)+'</strong></div><small class="pointIndex">'+(n===1?'First entry':n+' / '+n)+'</small></div><div class="trendScene">'+graph+select+'</div>'+(n>1?'<div class="between"><small>'+short(a[0][0])+'</small><small>'+(series.length>30?'Latest 30':'Drag to inspect')+'</small><small>'+short(a[last][0])+'</small></div>':'')+'</section>'
 }
-
-
+document.addEventListener('input',e=>{
+ const seek=e.target
+ if(!seek.classList?.contains?.('trendSeek'))return
+ const block=seek.closest('.trendCard'),i=Number(seek.value)
+ const dot=block.querySelectorAll('[data-reading]')[i],focus=block.querySelector('.pointFocus')
+ if(!dot)return
+ block.querySelector('.pointDate').textContent=dot.dataset.date
+ block.querySelector('.pointValue').textContent=dot.dataset.reading
+ block.querySelector('.pointIndex').textContent=(i+1)+' / '+(+seek.max+1)
+ seek.setAttribute('aria-valuetext',dot.dataset.date+' · '+dot.dataset.reading)
+ focus.setAttribute('transform','translate('+dot.getAttribute('cx')+' 0)')
+ focus.querySelector('circle').setAttribute('cy',dot.getAttribute('cy'))
+})
 // Adaptive plan. Saved routines, rotation slots and date overrides are resolved first.
 const trainingPlaces=['Home','Gym','Calisthenics','Mixed']
 const trainingGear={db:'Dumbbells',bar:'Pull-up bar',band:'Resistance band',machine:'Gym machines',cable:'Cable station'}
@@ -155,9 +176,9 @@ function equipmentFor(p){
 }
 function trainingControls(p){
  const gear=equipmentFor(p)
- return select('trainPlace','Training style',trainingPlaces,p.place||'Home')+
- select('minutes','Time per session',trainingMinutes.map(n=>[n,n+' minutes']),p.minutes||30)+
- '<fieldset class="kitPicker"><legend>Available equipment</legend><small>Leave all unchecked for bodyweight only. Home excludes machines and cables. Calisthenics uses only bodyweight and an optional bar.</small><div>'+Object.entries(trainingGear).map(([id,name])=>'<label><input type="checkbox" id="kit_'+id+'" '+(gear.includes(id)?'checked':'')+'>'+name+'</label>').join('')+'</div></fieldset>'
+ return '<div class="fields">'+select('trainPlace','Training style',trainingPlaces,p.place||'Home')+
+ select('minutes','Time per session',trainingMinutes.map(n=>[n,n+' minutes']),p.minutes||30)+'</div><details class="preferences"><summary>Equipment</summary>'+
+ '<fieldset class="kitPicker"><legend>Available equipment</legend><small>Leave all unchecked for bodyweight only. Home excludes machines and cables. Calisthenics uses only bodyweight and an optional bar.</small><div>'+Object.entries(trainingGear).map(([id,name])=>'<label><input type="checkbox" id="kit_'+id+'" '+(gear.includes(id)?'checked':'')+'>'+name+'</label>').join('')+'</div></fieldset></details>'
 }
 function saveTrainingProfile(p){
  const place=$('trainPlace').value,minutes=+$('minutes').value
