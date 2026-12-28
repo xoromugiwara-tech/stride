@@ -24,7 +24,7 @@ function threeMeals(f,prices,pantryOnly=false){
  for(const a of first)for(const b of mains)for(const c of mains){
   if(a===b||a===c||b>=c)continue
   const ids=[a,b,c],baskets=groceryList(f,prices,ids),minutes=ids.reduce((sum,i)=>sum+recipes[i][1]+waitTime(i),0)
-  const p=ids.reduce((sum,i)=>sum+Object.entries(recipes[i][2]).reduce((n,[k,q])=>n+protein[k]*q,0),0)
+  const p=ids.reduce((sum,i)=>sum+diary.recipeProtein[i],0)
   result.push({ids,baskets,minutes,p,bill:baskets[0].total})
  }
  result.sort((a,b)=>(f.sort==='Protein'?b.p-a.p:f.sort==='Time'?a.minutes-b.minutes:0)||a.bill-b.bill||a.minutes-b.minutes)

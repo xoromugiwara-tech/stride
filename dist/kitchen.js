@@ -47,7 +47,7 @@ function alternatives(id){
 }
 function weekCost(ids){return groceryList(db.f,foods,ids)[0].total}
 function weekDraft(limit){
- const options=mealOptions(db.f,foods).filter(r=>![14,17].includes(r.idx)&&r.best.total<=limit)
+ const options=mealOptions(db.f,foods).filter(r=>!snackRecipe(r.idx)&&r.best.total<=limit)
  if(!options.length)return []
  let ids=[],seen=new Set()
  for(let day=0;day<7;day++){
@@ -76,7 +76,7 @@ function planWeek(index){
  const limit=db.f.pantryOnly?0:Math.round(100*+$('weekBudget').value)
  if(index==null){db.f.week=weekDraft(limit);db.f.weekStart=dateKey()}
  else{
- const ids=[...db.f.week],old=ids[index],options=mealOptions(db.f,foods).filter(r=>![14,17].includes(r.idx))
+ const ids=[...db.f.week],old=ids[index],options=mealOptions(db.f,foods).filter(r=>!snackRecipe(r.idx))
  const start=options.findIndex(r=>r.idx===old)
  for(let j=1;j<options.length;j++){
  ids[index]=options[(start+j)%options.length].idx
@@ -94,6 +94,11 @@ function packPrice(f,k,o){
  const key=k+o.store
  return f.edit[key]??(market&&market.until>Date.now()?market.prices[key]:null)??o.price
 }
+// Release switches. Enable only in a build configured with tested providers.
+const liveServices={prices:false,ai:false}
+function upcoming(feature){
+ return '<div class="upcoming"><strong>'+feature+'</strong><span>Coming soon</span></div>'
+}
 function priceLabel(){
  return market&&market.until>Date.now()?'Merchant quotes for '+market.pin+' · '+new Date(market.time).toLocaleTimeString()+'. Manual edits take priority.':'BigBasket and Blinkit reference prices from 25 Dec 2026 or your edits.'
 }
@@ -108,7 +113,7 @@ function readMarket(data,pin){
  return {prices,pin,time,until:time+900000}
 }
 function localPrices(){
- openBox('Local prices','<small>'+priceLabel()+'</small><p>Open a store link, select your location there and update the pack price here.</p>'+secondary('prices','Compare and edit packs')+'<small>Automatic quotes require a connected retailer feed on your Stride server. Only your PIN code is sent. No account or pantry data is shared.</small><label class="field">Delivery PIN<input id="pinCode" inputmode="numeric" required pattern="[1-9][0-9]{5}" maxlength="6"></label>'+btn('updateLocal','Check retailer feed')+'<small id="marketMsg" role="status"></small>')
+ openBox('Local prices',btn('shop:open','Compare groceries')+'<small>'+priceLabel()+'</small><p>Open a store link, select your location there and update the pack price here.</p>'+secondary('prices','Compare and edit packs')+(liveServices.prices?'<small>Automatic quotes require a connected retailer feed on your Stride server. Only your PIN code is sent. No account or pantry data is shared.</small><label class="field">Delivery PIN<input id="pinCode" inputmode="numeric" required pattern="[1-9][0-9]{5}" maxlength="6"></label>'+btn('updateLocal','Check retailer feed')+'<small id="marketMsg" role="status"></small>':upcoming('Automatic price updates')))
 }
 async function updateLocal(){
  if(!valid('pinCode'))return
@@ -124,3 +129,125 @@ async function updateLocal(){
  }catch{out.textContent='No complete, current price feed available. Your prices have not changed.'}
 }
 
+
+// Desktop relay and session-scoped prices. Each choice is a specific pack, never a model estimate.
+const deskMode=()=>typeof location!=='undefined'&&location.protocol==='http:'&&['127.0.0.1','localhost'].includes(location.hostname)
+async function desktopCall(service,params,timeout=14000){
+ if(!deskMode())throw Error('Open Stride from its desktop launcher.')
+ const res=await fetch('/api/'+service,{method:'POST',headers:{'Content-Type':'application/json','X-Stride':'local'},body:JSON.stringify(params),credentials:'omit',signal:AbortSignal.timeout(timeout)})
+ if(!res.ok)throw Error('The service did not respond.')
+ return res.json()
+}
+const compareShop=(()=>{
+ const shops=['Blinkit','Instamart','BigBasket'],saved=new Map()
+ let area='',current='oats',store=shops[0],results=[],serial=0,expiry
+ const button=(a,t,c='secondary')=>B('shop:'+a,t,c)
+ const byKey=k=>foods.find(x=>x.key===k)
+ const showTime=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
+ const active=k=>shops.map(shop=>saved.get(k+shop)).filter(x=>x&&x.until>Date.now()&&x.area===area)
+ function sheet(k=current){
+  current=k;results=[];serial++
+  const item=byKey(k),unit=item.unit
+  const actions=item.offers.map(o=>link(o,o.store)).join(' · ')+' · '+link({url:'https://www.swiggy.com/stores/instamart'},'Instamart')
+  const picks=active(k).sort((a,b)=>a.price/a.qty-b.price/b.qty)
+  let html=select('shopFood','Compare ingredient',foods.map(x=>[x.key,x.name]),k)+'<div class="fdHero"><small>SELECTED PACKS · '+unit+'</small>'+(picks.map(x=>'<p><b>'+x.store+' · '+money(x.price)+' / '+x.qty+' '+unit+'</b><br>'+esc(x.name)+'<small>'+money(x.price*(unit==='pc'?1:100)/x.qty)+' per '+(unit==='pc'?'piece':'100 '+unit)+' · expires '+showTime(x.until)+'</small></p>').join('')||'<p>Choose a pack for your basket.</p>')+'</div>'
+  html+='<small>Compare the same ingredient. Check the exact product, quantity and delivery area before selecting. Prices last 15 minutes in this session. Fees excluded.</small><div>'+actions+'</div>'+select('shopStore','Store',shops,store)
+  if(liveServices.prices&&(deskMode()||cloudSession))html+='<details open><summary>Search store listings</summary><p>Use approximate delivery-area coordinates. Mobile searches use the optional Stride account relay. No GPS access. One uncached search sends this item and area to QuickCommerceAPI and may spend one credit. Changing area clears your selections.</p><div class="fields"><label>Latitude<input id="shopLat" type="number" step="any" min="6" max="38" value="'+(area.split(',')[0]||'')+'"></label><label>Longitude<input id="shopLon" type="number" step="any" min="68" max="98" value="'+(area.split(',')[1]||'')+'"></label></div>'+button('lookup','Search selected store','primary')+button('all','Compare all three · up to 3 credits')+'<div id="shopHits"></div></details>'
+  else html+=upcoming('Live store prices')+'<small>Open a store link above and enter the pack price below.</small>'
+  html+='<small id="shopNote" role="status"></small><div class="fields">'+field('shopQty','Pack size ('+unit+')',item.offers[0].qty,1,100000)+field('shopPrice','Pack price (₹)','',.01,100000,.01)+'</div>'+button('manual','Use store price')+secondary('pulse:menu','See daily meals')+button('clear','Clear session prices','text')
+  openBox('Compare groceries',html)
+ }
+ function accept(p){
+  const k=current
+  if(!p||p.unit!==byKey(k).unit||p.store!==$('shopStore').value||!(p.time<=Date.now()+60000&&p.time+900000>Date.now())||!(p.price>=.01&&p.price<=100000)||!Number.isInteger(p.qty)||p.qty<1||p.qty>100000)return $('shopNote').textContent='Check the unit, pack size, price and time. Search again if expired.'
+  store=p.store;saved.set(k+store,{...p,area,until:p.time+900000})
+  schedule();sheet()
+ }
+ function schedule(){
+  clearTimeout(expiry)
+  for(const [key,row] of saved)if(row.until<=Date.now())saved.delete(key)
+  if(saved.size)expiry=setTimeout(()=>{schedule();if(modal.open){if($('shopFood'))sheet();else if($('allCap'))pulse.handle('menu')}},Math.max(1,Math.min(...Array.from(saved.values(),x=>x.until))-Date.now()+2))
+ }
+ async function lookup(all=false){
+  const lat=+$('shopLat').value,lon=+$('shopLon').value,note=$('shopNote'),target=$('shopHits')
+  const token=++serial
+  results=[];target.innerHTML=''
+  if(!(lat>=6&&lat<=38&&lon>=68&&lon<=98)){note.textContent='Enter an Indian delivery area in decimal degrees.';return}
+  const next=lat.toFixed(3)+','+lon.toFixed(3)
+  if(next!==area&&saved.size){saved.clear();area=next;sheet();$('shopNote').textContent='Area changed. Old prices cleared. Search again to confirm.';return}
+  area=next;store=$('shopStore').value
+  note.textContent='Searching '+store+'…'
+  try{
+   const requests=all?shops:[store],key=current
+   note.textContent=all?'Checking three stores…':'Searching '+store+'.'
+   const responses=await Promise.allSettled(requests.map(async shop=>{
+    const params={key,lat,lon,store:shop}
+    const r=deskMode()?await desktopCall('groceries',params):await cloudRequest('/functions/v1/stride-prices','POST',params)
+    if(r.error||!Array.isArray(r.items)||!Number.isFinite(r.time)||r.time+900000<=Date.now()||r.time>Date.now()+60000)throw Error('No recent prices')
+    return r.items.filter(x=>x.unit===byKey(key).unit&&x.store===shop&&Number.isInteger(x.qty)&&x.qty>0&&x.qty<=100000&&x.price>=.01&&x.price<=100000&&x.max>=1).map(x=>({...x,time:r.time}))
+   }))
+   if(token!==serial||note!==$('shopNote')||!modal.open)return
+   const ok=responses.filter(v=>v.status==='fulfilled')
+   results=ok.flatMap(v=>v.value).sort((a,b)=>a.price/a.qty-b.price/b.qty)
+   note.textContent=results.length?ok.length+' of '+requests.length+' stores responded. Sorted by unit price. Confirm the product.':!ok.length?'No current feed available. Use a store link and enter the price.':'No comparable in-stock packs.'
+   target.innerHTML=results.map((p,i)=>button('use:'+i,'<span>'+esc(p.name)+'<small>'+p.qty+' '+p.unit+' · '+money(p.price*(p.unit==='pc'?1:100)/p.qty)+' / '+(p.unit==='pc'?'piece':'100 '+p.unit)+' · '+showTime(p.time)+' · '+p.store+'</small></span><b>'+money(p.price)+'</b>','fdLine')).join('')
+  }catch{if(token===serial)note.textContent='Store lookup unavailable. No price was applied.'}
+ }
+ function quote(f,ids){
+  const regular=groceryList(f,foods,ids)
+  if(!saved.size)return regular
+  let chosen=0
+  const lines=regular[0].lines.map((l,i)=>{
+   const matches=active(l.item.key).map(p=>{
+    const n=Math.ceil(l.need/p.qty)
+    return n>p.max?null:{item:l.item,need:l.need,o:p,n,cents:Math.round(p.price*100)*n,selected:true}
+   }).filter(Boolean).sort((a,b)=>a.cents-b.cents)
+   if(!matches.length)return regular[1].lines[i].cents<l.cents?regular[1].lines[i]:l
+   chosen++;return matches[0]
+  })
+  if(!chosen)return regular
+  return [{store:chosen===lines.length?'Selected packs':'Mixed estimate',lines,chosen,total:lines.reduce((a,b)=>a+b.cents,0)},...regular]
+ }
+ function handle(a,n){
+  if(a==='open')return sheet()
+  if(a==='lookup'||a==='all')return lookup(a==='all')
+  if(a==='manual')return accept({name:'Entered manually',manual:true,time:Date.now(),max:100000,qty:+$('shopQty').value,unit:byKey(current).unit,price:+$('shopPrice').value,store:$('shopStore').value})
+  if(a==='use'&&results[n]){$('shopStore').value=results[n].store;return accept(results[n])}
+  if(a==='clear'){saved.clear();area='';schedule();sheet()}
+ }
+ document.addEventListener('change',e=>{
+  if(e.target.id==='shopFood')sheet(e.target.value)
+  if(['shopStore','shopLat','shopLon'].includes(e.target.id)){
+   serial++;results=[];if($('shopHits'))$('shopHits').innerHTML=''
+   $('shopNote').textContent=''
+  }
+ })
+ return {handle,quote,active}
+})()
+
+
+// A snack is a standalone light dish, never a full base-and-side pairing.
+const snackIDs=new Set([2,9,14,15,16,17])
+function snackRecipe(idx){return snackIDs.has(idx)}
+
+function cookParts(idx,servings){
+ const b=mealBase[idx]
+ if(b===undefined)return []
+ const side=sides[(idx-(recipes.length-bases.length*sides.length))%sides.length]
+ return [bases[b],side].map(([name,amounts,minutes,method])=>({
+  name,minutes,method,amounts:Object.entries(amounts).map(([id,n])=>{
+   const f=foods.find(i=>i.key===id)
+   return {name:f.name,id,n:n*servings,unit:f.unit}
+  })
+ }))
+}
+function cookGuide(r){
+ const parts=cookParts(r.idx,db.f.serves)
+ if(!parts.length)return '<p>'+esc(r.steps)+'</p>'
+ return '<div class="cookParts">'+parts.map((p,i)=>'<section><div class="between"><h3>'+esc(p.name)+'</h3><small>'+p.minutes+' min</small></div><small>'+p.amounts.map(f=>esc(f.name)+' '+units(f.n,f.unit)).join(' · ')+'</small><p>'+esc(p.method)+'</p></section>').join('')+'</div>'
+}
+function matchRow(r){
+ const total=money(r.best.total/100)
+ const note=r.missing?'Est. '+r.best.store:'Pantry ready'
+ return B('recipe:'+r.idx,'<span class="matchInfo"><b>'+esc(r.name)+'</b><small>'+icon('clock')+r.time+' min'+prep(r.idx)+' · ~'+r.protein+' g protein</small></span><span class="matchBill"><b>'+total+'</b><small>'+esc(note)+'</small></span>'+icon('chevron'),'matchRow')
+}

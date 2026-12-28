@@ -37,8 +37,7 @@ function makeMove(id,p,history){
  let x=exercises[id],n=p.difficulty,s=p.sets||2,t=x[2];
  if(id==='walk'||id==='cat'||id==='reach'){s=1}
  else{
- let prev=history.filter(w=>w.items.some(m=>m.id===id&&m.done.length>=s&&m.done.every(v=>v.reps>=m.target))).length
- t=Math.max(3,Math.round(t*[.75,1,1.25][n])+Math.min(3,Math.floor(prev/3))*(x[4]?5:1))
+ t=Math.max(3,Math.round(t*[.75,1,1.25][n]))
  }
  return adaptTarget({id,target:t,sets:s,done:[]},history)
 }
@@ -46,7 +45,8 @@ function build(id,p,history){
  let a=plans[id],ids=a[3].map(k=>p.equipment?({snow:'row',squat:'goblet'}[k]||k):k).map(k=>p.swaps?.[k]||k)
  return {id,title:a[0]+' '+a[1],items:[...new Set(ids)].map(k=>makeMove(k,p,history))}
 }
-const earned=w=>w.items.reduce((a,m)=>a+m.sets*5,0)
+const workingGoal=m=>m.sets-(m.done||[]).filter(v=>v.extraWarmup).length
+const earned=w=>w.items.reduce((a,m)=>a+workingGoal(m)*5,0)
 function streak(h,p,today){
  let dates=new Set(h.map(w=>w.day)),s=0,first=[...dates].sort()[0],d=today
  if(!first)return 0
@@ -73,7 +73,6 @@ const recipes=[
 ['Simple dal soup',30,{moong:65},'Rinse the dal, then simmer in plenty of water until completely tender. Mash and season with cumin.'],
 ['Warm banana milk',5,{milk:250,banana:1},'Blend banana with pasteurised milk. Serve immediately, chilled or gently warmed.']
 ]
-const protein={oats:.13,milk:.032,rice:.07,curd:.035,banana:1.2,eggs:6.3,toor:.22,moong:.24,atta:.12,chickpeas:.2,peanuts:.25,paneer:.18,tomato:.009,soya:.52};
 function waitTime(id){return id===9?720:id===10?240:extraPrep[id]||0}
 function mealOptions(f,prices){
  return recipes.map(([name,time,ing,steps],idx)=>{
@@ -84,7 +83,7 @@ function mealOptions(f,prices){
  })
  let baskets=[0,1].map(i=>({store:items[0].quotes[i].store,i,total:items.reduce((sum,item)=>sum+item.quotes[i].cents,0)}))
  let best=baskets[0].total<=baskets[1].total?baskets[0]:baskets[1],missing=items.filter(i=>i.need>0).length
- return {idx,name,time,steps,items,baskets,best,missing,protein:Math.round(items.reduce((sum,i)=>sum+protein[i.key]*i.q/f.serves,0)),portion:items.reduce((sum,i)=>sum+i.q*i.quotes[best.i].price/i.quotes[best.i].qty,0)/f.serves}
+ return {idx,name,time,steps,items,baskets,best,missing,protein:Math.round(diary.recipeProtein[idx]),portion:items.reduce((sum,i)=>sum+i.q*i.quotes[best.i].price/i.quotes[best.i].qty,0)/f.serves}
  }).filter(r=>r.items.every(i=>!f.exclude.includes(i.key)&&!(f.diet==='Vegetarian'&&i.key==='eggs')&&!(f.diet==='Vegan'&&['eggs','curd','paneer','milk'].includes(i.key))))
  .sort((a,b)=>(f.sort==='Protein'?b.protein-a.protein:f.sort==='Time'?a.time+waitTime(a.idx)-b.time-waitTime(b.idx):a.best.total-b.best.total)||a.best.total-b.best.total||a.missing-b.missing||a.time-b.time)
 }

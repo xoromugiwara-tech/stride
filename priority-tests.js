@@ -38,12 +38,12 @@ db.h=history(8)
 assert.ok(monthSummary(today.slice(0,7)).sets>=2)
 monthReport();assert.match(modal.innerHTML,/Monthly report/)
 coach();assert.match(modal.innerHTML,/sessions in the last seven days/)
-assert.equal(Object.keys(poses).length,17)
+assert.equal(Object.keys(poses).length,23)
 for(let id in poses){
  for(let index=0;index<=20;index++)assert.doesNotMatch(demoPose(id,index/20),/NaN|undefined|Infinity/)
  teach(id);assert.match(modal.innerHTML,/poseDemo/)
 }
 for(let page of ['Today','Training','Fuel','Progress']){go(page);assert.match(toolsForPage(),/hubStrip/)}
 db=original;initGym(db);closeBox();save();go('Today')
-console.log('Passed 210 dishes, diet and price matrices, weekly plans, substitutions, PIN validation, coaching, monthly records and 357 poses')
+console.log('Passed 210 dishes, diet and price matrices, weekly plans, substitutions, PIN validation, coaching, monthly records and 483 poses')
 }
